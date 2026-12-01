@@ -12,7 +12,7 @@
 import type { GeneratorRouter } from '../host';
 import { BitSetPanel } from './bit-set-panel';
 import { BitSpitterSetPanel } from './bit-spitter-set-panel';
-import { ArpeggioPanel } from './arpeggio-panel';
+import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -46,8 +46,9 @@ export class GeneratorsView {
   /** Where the CBC panel lives: the host's MXL tab when given, else this view. */
   private cbcRoot: HTMLElement;
 
-  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null) {
+  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory) {
     this.bitSet = new BitSetPanel(router);
+    this.arp.meters = meters;
     this.cbcRoot = container;
   }
 

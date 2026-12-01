@@ -27,7 +27,13 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 interface Track { name: string; wave: string; level_db: number | null; notes: [number, number, number, number][] }
 interface Song { active: boolean; running: boolean; bpm: number; base_midi: number; seed: number; step: number; tracks: Track[]; waves: string[] }
 
+/** The host draws a flow's 8-channel meters into `host`; the returned function redraws them. */
+export type MeterRackFactory = (host: HTMLElement, flowId: string) => () => void;
+
 export class ArpeggioPanel {
+  /** The XTM's AMS-8 style meters (micro POD-22 rack), when the host offers them. */
+  meters?: MeterRackFactory;
+  private drawMeters?: () => void;
   private boundTo?: HTMLElement;
   private song: Song | null = null;
   private tx = false;
@@ -45,19 +51,24 @@ export class ArpeggioPanel {
         <div class="rc-panel-title">
           <div class="rc-panel-title-left"><strong>WBS ABS-1 BIT SPITTER ARPEGGIO</strong> <span class="rc-arp-sub">8 CH · 4 BARS · 4 OCTAVES</span></div>
         </div>
-        <div class="rc-arp-bar">
-          <button type="button" class="rc-power-btn" data-arp="play">○ PLAY</button>
-          <button type="button" class="rc-power-btn" data-arp="tx">○ TRANSMIT</button>
-          <div class="rc-bs-group"><span class="rc-control-group-title">TEMPO</span>
-            <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="slower">−</button><span class="rc-arp-bpm" id="arpBpm">—</span><button type="button" class="rc-btn-sel" data-arp="faster">+</button></div></div>
-          <div class="rc-bs-group"><span class="rc-control-group-title">NOTE</span>
-            <div class="rc-btn-group" role="group" aria-label="Note length">${LENS.map(([v, l]) => `<button type="button" class="rc-btn-sel" data-arp-len="${v}">${l}</button>`).join('')}</div></div>
-          <div class="rc-bs-group"><span class="rc-control-group-title">SONG</span>
-            <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="generate" title="Write a new 8-channel song">GENERATE</button><button type="button" class="rc-btn-sel" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
-          <span class="rc-bsset-wire" id="arpWire"></span>
+        <div class="rc-arp-head">
+          <div class="rc-arp-head-ctl">
+            <div class="rc-arp-bar">
+              <button type="button" class="rc-power-btn" data-arp="play">○ PLAY</button>
+              <button type="button" class="rc-power-btn" data-arp="tx">○ TRANSMIT</button>
+              <div class="rc-bs-group"><span class="rc-control-group-title">TEMPO</span>
+                <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="slower">−</button><span class="rc-arp-bpm" id="arpBpm">—</span><button type="button" class="rc-btn-sel" data-arp="faster">+</button></div></div>
+              <div class="rc-bs-group"><span class="rc-control-group-title">NOTE</span>
+                <div class="rc-btn-group" role="group" aria-label="Note length">${LENS.map(([v, l]) => `<button type="button" class="rc-btn-sel" data-arp-len="${v}">${l}</button>`).join('')}</div></div>
+              <div class="rc-bs-group"><span class="rc-control-group-title">SONG</span>
+                <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="generate" title="Write a new 8-channel song">GENERATE</button><button type="button" class="rc-btn-sel" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
+              <span class="rc-bsset-wire" id="arpWire"></span>
+            </div>
+            <div class="rc-arp-tracks" role="tablist" aria-label="Tracks"></div>
+            <div class="rc-arp-track-ctl"></div>
+          </div>
+          <div class="rc-arp-meters" title="What the arpeggio is playing: CH1-CH8 of ${TX_ID}"></div>
         </div>
-        <div class="rc-arp-tracks" role="tablist" aria-label="Tracks"></div>
-        <div class="rc-arp-track-ctl"></div>
         <div class="rc-arp-roll-wrap"><canvas class="rc-arp-roll" width="${KEYS_W + STEPS * CELL_W}" height="${PITCHES * CELL_H}" aria-label="Note roll: click to add or remove a note"></canvas></div>
         <div class="rc-bs-status" id="arpStatus"></div>
       </div>`;
@@ -88,6 +99,9 @@ export class ArpeggioPanel {
         void this.post({ toggle: { track: this.sel, step, pitch, len: this.len } });
       }
     });
+    const mh = panel.querySelector<HTMLElement>('.rc-arp-meters');
+    if (mh && this.meters) this.drawMeters = this.meters(mh, TX_ID);
+    else mh?.remove();
     window.clearInterval(this.timer);
     const tick = () => {
       if (!root.isConnected) return window.clearInterval(this.timer);
@@ -97,7 +111,9 @@ export class ArpeggioPanel {
     void this.refresh();
     const loop = () => {
       this.raf = requestAnimationFrame(loop);
-      if (panel.offsetParent !== null && this.song?.running) this.draw();
+      if (panel.offsetParent === null) return;
+      if (this.song?.running) this.draw();
+      this.drawMeters?.();
     };
     cancelAnimationFrame(this.raf);
     loop();

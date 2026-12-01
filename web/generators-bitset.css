@@ -32,6 +32,13 @@
 .rc-arp-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin: 10px 0; }
 .rc-arp-bpm { display: inline-block; min-width: 64px; text-align: center; font: 800 0.72rem ui-monospace, monospace; align-self: center; padding: 3px 6px; border-radius: 3px; background: #0c0d0e; color: #22c55e; }
 .rc-arp-tracks { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+/* Tracks and their controls on the left, the AMS-8 meters (CH1-CH8) on the right */
+.rc-arp-head { display: flex; align-items: stretch; gap: 18px; margin-top: 10px; }
+.rc-arp-head-ctl { flex: 1; min-width: 0; }
+.rc-arp-meters { display: flex; gap: 5px; align-items: stretch; padding: 3px; margin-bottom: 6px; background: #08090b; border-radius: 3px; flex: none; }
+/* scaled to the controls beside them (the SVG keeps its proportions) */
+.rc-arp-meters svg { height: 128px; width: auto; }
+.rc-arp-meters .p22m-pair { flex: none; }
 .rc-arp-tab { border-left: 4px solid hsl(var(--arp-hue) 80% 55%) !important; }
 .rc-arp-tab b { color: hsl(var(--arp-hue) 80% 55%); margin-right: 3px; }
 .rc-arp-tab.rc-arp-muted { opacity: 0.45; }
