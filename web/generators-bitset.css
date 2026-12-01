@@ -96,3 +96,29 @@ body .rc-arp-meters .p22-bg { fill: #08090b; }
 }
 .wbs-bitset8 .rc-bs8-outs .rc-btn-sel:hover,
 .wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel:hover { background: rgba(127, 127, 127, 0.15); }
+
+/* POD-33: each rear AES output a vertical module (user, 2026-11-30): the four strips side by side, each
+   with its frequency, level, channel / phase and beep stacked down it (one or two across on a narrow screen) */
+.rc-pod33-panel .rc-pod-outs { display: block; width: 100%; }
+.rc-pod33-panel .rc-pod-outs thead { display: none; }
+.rc-pod33-panel .rc-pod-outs tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.rc-pod33-panel .rc-pod-out {
+  display: flex; flex-direction: column; gap: 8px; position: relative;
+  padding: 30px 16px; border: 1px solid rgba(127, 127, 127, 0.45); border-radius: 2px;
+  background: rgba(0, 0, 0, 0.06);
+}
+.rc-pod33-panel .rc-pod-out > th, .rc-pod33-panel .rc-pod-out > td { display: block; padding: 0; border: 0; }
+.rc-pod33-panel .rc-pod-out-name { text-align: center; font-size: 0.9rem; letter-spacing: 1px; }
+.rc-pod33-panel .rc-pod-out > td::before { content: attr(data-title); display: block; margin: 0 0 4px; font: 700 0.62rem ui-monospace, monospace; letter-spacing: 1px; color: var(--rc-group-title, #ea580c); }
+.rc-pod33-panel .rc-pod-out .rc-btn-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.rc-pod33-panel .rc-pod-out .rc-btn-sel { min-width: 0; padding-left: 2px; padding-right: 2px; }
+/* Ward-Beck.ca: the strips faced as modules (silver rails, thumb screws centred top and bottom) */
+body.theme-wbs-ca .rc-pod33-panel .rc-pod-out {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'%3E%3Ccircle r='8.5' fill='%23111315' stroke='%23454b52' stroke-width='0.8'/%3E%3Ccircle r='6' fill='%232c3136' stroke='%23687078' stroke-width='0.9'/%3E%3Cpath d='M-4 0H4M0-4V4' stroke='%23111315' stroke-width='1.4'/%3E%3C/svg%3E") center top 6px / 18px 18px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'%3E%3Ccircle r='8.5' fill='%23111315' stroke='%23454b52' stroke-width='0.8'/%3E%3Ccircle r='6' fill='%232c3136' stroke='%23687078' stroke-width='0.9'/%3E%3Cpath d='M-4 0H4M0-4V4' stroke='%23111315' stroke-width='1.4'/%3E%3C/svg%3E") center bottom 6px / 18px 18px no-repeat,
+    linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%) left top / 6px 100% no-repeat,
+    linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%) right top / 6px 100% no-repeat,
+    #d9d6c9;
+  border-color: #8c897b;
+}

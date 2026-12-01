@@ -92,7 +92,9 @@ export class GeneratorsView {
   build(): void {
     this.container.innerHTML = this.renderHtml();
     const cbcPanel = this.container.querySelector('.rc-cbc-studio-panel');
-    if (this.cbcHost && cbcPanel) {
+    // cbcHost null: the host has no CBC test tools (removed, not polled)
+    if (this.cbcHost === null) cbcPanel?.remove();
+    else if (this.cbcHost && cbcPanel) {
       this.cbcHost.replaceChildren(cbcPanel);
       this.cbcRoot = this.cbcHost;
     }
@@ -115,7 +117,7 @@ export class GeneratorsView {
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
     this.arp.bind(arpRoot);
-    this.startCbcPolling();
+    if (this.cbcHost !== null) this.startCbcPolling();
     this.unsubscribe?.();
     this.unsubscribe = this.router.onChange(() => this.refresh());
     this.refresh();
@@ -149,13 +151,13 @@ export class GeneratorsView {
             <tbody>${[0, 1, 2, 3].map((n) => `
               <tr class="rc-pod-out" data-pod-row="${n}">
                 <th scope="row" class="rc-pod-out-name">AES ${n + 1}</th>
-                <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
+                <td data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
+                <td data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
+                <td data-title="CHANNEL &amp; PHASE"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${chIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
+                <td data-title="BEEP"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${beepIco(v)}<span>${l}</span></button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">${beepIco(2, true)}<span>L only</span></button></div></td>
               </tr>`).join('')}
             </tbody>
