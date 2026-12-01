@@ -82,7 +82,7 @@ export class GeneratorsView {
   /** Where the POD-33 lives: the host's Ref Tones tab when given, else this view. */
   private podRoot: HTMLElement;
 
-  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null) {
+  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null, private arpHost?: HTMLElement | null) {
     this.bitSet = new BitSetPanel(router);
     this.arp.meters = meters;
     this.cbcRoot = container;
@@ -103,10 +103,18 @@ export class GeneratorsView {
       this.podHost.querySelector('.routing-aux-panels')!.append(podPanel);
       this.podRoot = this.podHost;
     }
+    // The arpeggio in its own tab, in the same rack styling
+    const arpPanel = this.container.querySelector('.rc-arp-panel');
+    let arpRoot: HTMLElement = this.container;
+    if (this.arpHost && arpPanel) {
+      this.arpHost.innerHTML = '<div class="routing-console-rack"><div class="routing-aux-panels"></div></div>';
+      this.arpHost.querySelector('.routing-aux-panels')!.append(arpPanel);
+      arpRoot = this.arpHost;
+    }
     this.attachEvents();
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
-    this.arp.bind(this.container);
+    this.arp.bind(arpRoot);
     this.startCbcPolling();
     this.unsubscribe?.();
     this.unsubscribe = this.router.onChange(() => this.refresh());
