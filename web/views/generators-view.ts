@@ -12,6 +12,7 @@
 import type { GeneratorRouter } from '../host';
 import { BitSetPanel } from './bit-set-panel';
 import { BitSpitterSetPanel } from './bit-spitter-set-panel';
+import { ArpeggioPanel } from './arpeggio-panel';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -37,6 +38,7 @@ export class GeneratorsView {
   private unsubscribe?: () => void;
   private bitSet: BitSetPanel;
   private bitSet8 = new BitSpitterSetPanel();
+  private arp = new ArpeggioPanel();
   private cbc: CbcStatus = {};
   private cbcTimer = 0;
   private cbcBusy = false;
@@ -59,6 +61,7 @@ export class GeneratorsView {
     this.attachEvents();
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
+    this.arp.bind(this.container);
     this.startCbcPolling();
     this.unsubscribe?.();
     this.unsubscribe = this.router.onChange(() => this.refresh());
@@ -121,6 +124,7 @@ export class GeneratorsView {
         </div>
 ${this.bitSet.html()}
 ${this.bitSet8.html()}
+${this.arp.html()}
         </div>
       </div>
     `;
@@ -289,5 +293,6 @@ ${this.bitSet8.html()}
       dot.classList.toggle('lit-green', dot.parentElement?.getAttribute('data-pod-ref') === pc.refClock));
     this.bitSet.paint(root);
     this.bitSet8.paint(root);
+    this.arp.paint();
   }
 }

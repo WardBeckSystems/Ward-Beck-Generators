@@ -5,6 +5,7 @@
 
 pub mod spitter;
 pub mod spitter8;
+pub mod arpeggio;
 pub mod multichannel;
 
 /// POD-33 calibrated tone: a continuous sine, one block at a time.
