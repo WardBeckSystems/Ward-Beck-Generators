@@ -34,11 +34,11 @@ type Opt = readonly [string, string, string?];
 interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[] }
 
 const COLS: Col[] = [
-  { title: 'SOURCE', key: 'pattern', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walk', 'Walking 1s'], ['prbs', 'PRBS', 'PRBS-15'], ['minmax', 'Min/Max']] },
-  { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'OFF']] },
-  { title: 'TONE', key: 'tone_hz', opts: [['1000', '1k', '1 kHz'], ['400', '400', '400 Hz']] },
-  { title: 'CHANNEL B', key: 'ch_b', opts: [['same', 'A=B'], ['cycle', 'CYC', 'Channel B on / off every half second'], ['invert', 'Ø', 'Channel B out of phase'], ['off', 'OFF', 'Channel B muted']] },
-  { title: 'FAULT', key: 'fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'EQ', 'Long cable, no equaliser'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Drop', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'A frame repeated now and then'], ['biphase', 'Bi-Ø', 'Coding errors: crackle bursts'], ['noclock', 'No clk', 'Silence']] },
+  { title: 'SOURCE', key: 'pattern', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walking 1s'], ['prbs', 'PRBS-15'], ['minmax', 'Min/Max']] },
+  { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
+  { title: 'TONE', key: 'tone_hz', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
+  { title: 'CHANNEL B', key: 'ch_b', opts: [['same', 'Same as A'], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
+  { title: 'LINE FAULT', key: 'fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'Bad EQ', 'Long cable, no equaliser'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Dropouts', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'A frame repeated now and then'], ['biphase', 'Bi-phase', 'Coding errors: crackle bursts'], ['noclock', 'No clock', 'Silence']] },
 ];
 /** A 1-channel flow has no channel B. */
 const colsFor = (n: number): Col[] => (n === 1 ? COLS.filter((c) => c.key !== 'ch_b') : COLS);
@@ -81,8 +81,8 @@ export class BitSpitterSetPanel {
     return Array.from({ length: pairsFor(n) }, (_, i) => `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairName(n, i)}</span></div>${cols.map((c) => `
-          <div class="wbs-mod-grp" data-title="${c.title}"><div class="wbs-keys" role="group" aria-label="${pairName(n, i)} ${c.title}">${c.opts
-            .map(([v, l, t]) => `<button type="button" class="wbs-key" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}">${l}</button>`).join('')}</div></div>`).join('')}
+          <div class="wbs-mod-grp" data-title="${c.title}"><div class="wbs-sels" role="group" aria-label="${pairName(n, i)} ${c.title}">${c.opts
+            .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`).join('')}
         </section>`).join('');
   }
 
@@ -136,8 +136,8 @@ export class BitSpitterSetPanel {
           <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
             <button type="button" class="wbs-key" data-bsset-act="active" title="The flow plays">ACTIVE</button>
             <button type="button" class="wbs-key" data-bsset-act="tx" title="Its AES67 transmitter on the network">TX</button></div></div>
-          <div class="wbs-mod-grp" data-title="NETWORK"><div class="wbs-keys" role="group" aria-label="Flow quality">${QUALITIES.map(([v, l, t]) =>
-            `<button type="button" class="wbs-key" data-bsset-q="${v}" title="${t}">${l}</button>`).join('')}</div></div>`;
+          <div class="wbs-mod-grp" data-title="NETWORK"><div class="wbs-sels" style="--wbs-keys:1" role="group" aria-label="Flow quality">${QUALITIES.map(([v, l, t]) =>
+            `<button type="button" class="wbs-sel" data-bsset-q="${v}" title="${t}"><span>${l}</span></button>`).join('')}</div></div>`;
     const b = root.querySelector('.rc-bsset-panel .rc-bsset-body');
     if (b) b.innerHTML = this.body();
     this.paint(root);

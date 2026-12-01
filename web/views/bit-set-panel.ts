@@ -25,24 +25,24 @@ interface Group { title: string; attr: string; opts: readonly Opt[] }
 
 /** The ABS-1 front panel, left to right. */
 const PANEL: Group[] = [
-  { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'OFF']] },
-  { title: 'TONE', attr: 'bs-tone', opts: [['1000', '1k', '1 kHz'], ['400', '400', '400 Hz']] },
-  { title: 'RATE', attr: 'bs-rate', opts: [['48000', '48k', '48 kHz'], ['44100', '44.1k', '44.1 kHz'], ['32000', '32k', '32 kHz'], ['ext', 'EXT', 'Lock to an AES reference: the POD-33 running at 48 kHz']] },
-  { title: 'CHANNEL B', attr: 'bs-chb', opts: [['cycle', 'CYC', 'Channel B on / off every half second'], ['invert', 'Ø', 'Channel B out of phase'], ['off', 'OFF', 'Channel B muted']] },
-  { title: 'VALIDITY', attr: 'bs-valid', opts: [['valid', 'V0', 'Valid'], ['invalid', 'V1', 'Sets the validity bit on the AES stream']] },
+  { title: 'LEVEL dBFS', attr: 'bs-lvl', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
+  { title: 'TONE', attr: 'bs-tone', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
+  { title: 'SAMPLE RATE', attr: 'bs-rate', opts: [['48000', '48 kHz'], ['44100', '44.1 kHz'], ['32000', '32 kHz'], ['ext', 'EXT', 'Lock to an AES reference: the POD-33 running at 48 kHz']] },
+  { title: 'CHANNEL B', attr: 'bs-chb', opts: [['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
+  { title: 'VALIDITY', attr: 'bs-valid', opts: [['valid', 'Valid'], ['invalid', 'Invalid', 'Sets the validity bit on the AES stream']] },
 ];
 /** XTM extras: not on the real unit. */
 const EXTRAS: Group[] = [
-  { title: 'SOURCE', attr: 'abb-pat', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz every 10 s'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walk', 'Walking 1s'], ['prbs', 'PRBS', 'PRBS-15'], ['minmax', 'Min/Max'], ['file', 'File', 'Loop an audio file (click again to load another)']] },
-  { title: 'LINE FAULT', attr: 'bs-fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'EQ', 'Long cable, no equaliser: dull, and the eye closes now and then'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Drop', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'Unlocked clocks: a frame repeated now and then'], ['biphase', 'Bi-Ø', 'Coding errors: crackle bursts'], ['noclock', 'No clk', 'No clock on the line: silence']] },
-  { title: 'STATUS', attr: 'abb-pro', opts: [['pro', 'PRO', 'Professional'], ['cons', 'CON', 'Consumer']] },
-  { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Data', 'Non-audio']] },
+  { title: 'SOURCE', attr: 'abb-pat', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz every 10 s'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walking 1s'], ['prbs', 'PRBS-15'], ['minmax', 'Min/Max'], ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)']] },
+  { title: 'LINE FAULT', attr: 'bs-fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'Bad EQ', 'Long cable, no equaliser: dull, and the eye closes now and then'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Dropouts', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'Unlocked clocks: a frame repeated now and then'], ['biphase', 'Bi-phase', 'Coding errors: crackle bursts'], ['noclock', 'No clock', 'No clock on the line: silence']] },
+  { title: 'CHANNEL STATUS', attr: 'abb-pro', opts: [['pro', 'Professional'], ['cons', 'Consumer']] },
+  { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio']] },
 ];
 
 /** A group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). */
 const group = (g: Group) => `
-  <div class="wbs-mod-grp" data-title="${g.title}"><div class="wbs-keys" role="group" aria-label="${g.title}">${g.opts
-      .map(([v, l, t]) => `<button type="button" class="wbs-key" data-${g.attr}="${v}" title="${t ?? l}">${l}</button>`).join('')}</div></div>`;
+  <div class="wbs-mod-grp" data-title="${g.title}"><div class="wbs-sels" role="group" aria-label="${g.title}">${g.opts
+      .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`;
 
 export class BitSetPanel {
   private boundTo?: HTMLElement;
