@@ -18,6 +18,7 @@
 
 import type { GeneratorEngine } from '../host';
 import { hooks } from '../host';
+import { whenRunning } from './when-running';
 import { SpitterSynth } from './spitter-synth';
 
 /** The looped file the Bit Spitter plays (pattern 'file'), decoded by the page. */
@@ -112,6 +113,7 @@ function updateGeneratorEngineStatus(engine: GeneratorEngine): void {
  */
 export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config = DEFAULT_POD33_CONFIG): void {
   hooks.resumeAudio(engine.ctx);
+  if (whenRunning(engine, 'pod33', () => startPod33Generator(engine, config))) return;
   const bus = hooks.ensureAudioGraph(engine);
   const ctx = engine.ctx;
   if (!ctx || !bus) return;
@@ -206,6 +208,7 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
  * Stop the POD-33 Generator (leaves Bit Spitter running undisturbed)
  */
 export function stopPod33Generator(engine: GeneratorEngine, notify = true): void {
+  delete (engine as any)._pendingGen?.pod33;
   const node = (engine as any).pod33Node;
   if (node) {
     if (node.osc) {
@@ -236,6 +239,7 @@ export function stopPod33Generator(engine: GeneratorEngine, notify = true): void
  */
 export function startBitBuddyGenerator(engine: GeneratorEngine, config: BitBuddyConfig = DEFAULT_BITBUDDY_CONFIG): void {
   hooks.resumeAudio(engine.ctx);
+  if (whenRunning(engine, 'bitbuddy', () => startBitBuddyGenerator(engine, config))) return;
   const bus = hooks.ensureAudioGraph(engine);
   const ctx = engine.ctx;
   if (!ctx || !bus) return;
@@ -279,6 +283,7 @@ export function startBitBuddyGenerator(engine: GeneratorEngine, config: BitBuddy
  * Stop the Bit Buddy Generator (leaves POD-33 running undisturbed)
  */
 export function stopBitBuddyGenerator(engine: GeneratorEngine, notify = true): void {
+  delete (engine as any)._pendingGen?.bitbuddy;
   const node = (engine as any).bitBuddyNode;
   if (node) {
     if (node.source) {

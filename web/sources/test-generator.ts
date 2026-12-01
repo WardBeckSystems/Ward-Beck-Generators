@@ -9,11 +9,13 @@ import { startSineTone } from '../dsp/sine';
 import { startPinkNoise } from '../dsp/pink-noise';
 import { startSweep } from '../dsp/sweep';
 import { hooks } from '../host';
+import { whenRunning } from './when-running';
 
 const isCalTone = (type: string): boolean => type === 'sine1k' || type === 'sine400';
 
 export function startTestGenerator(engine: GeneratorEngine, type = 'sine1k'): void {
   hooks.resumeAudio(engine.ctx);
+  if (whenRunning(engine, 'test', () => startTestGenerator(engine, type))) return;
   engine.stopCurrentSource();
   engine.sourceType = 'test';
   engine.testType = type;
