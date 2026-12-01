@@ -149,3 +149,9 @@ body.theme-wbs-ca .rc-pod33-panel .rc-pod-grp::before { color: #b4500e; }
 .rc-arp-panel.wbs-bay .rc-arp-tab { justify-content: flex-start; border-left-width: 4px !important; border-left-style: solid !important; }
 .rc-arp-panel.wbs-bay .rc-arp-bpm { align-self: center; padding: 3px 2px; font: 800 0.6rem ui-monospace, monospace; color: #15803d; background: #f4f1e6; }
 .rc-arp-off .rc-arp-roll, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-track-ctl { opacity: 0.35; pointer-events: none; }
+
+/* wave players: while a REF plays, its lit frequency / channel / beep icons scroll (one icon width a second) */
+.rc-ico-run { overflow: hidden !important; }
+.rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: rc-ico-roll 1s linear infinite; }
+@keyframes rc-ico-roll { from { transform: translateX(0); } to { transform: translateX(-34px); } }
+@media (prefers-reduced-motion: reduce) { .rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: none; } }

@@ -37,6 +37,8 @@ interface CbcStatus {
 /* Each POD-33 option drawn as what it does (34 x 14, currentColor): the wave, the level, the
    channels, the beep. */
 const ICO = (body: string) => `<svg class="rc-pod-ico" viewBox="0 0 34 14" aria-hidden="true">${body}</svg>`;
+/** A moving icon: drawn twice side by side, so while the tone plays it scrolls like a wave player (a seamless loop). */
+const RUN = (body: string) => `<svg class="rc-pod-ico rc-ico-run" viewBox="0 0 34 14" aria-hidden="true"><g class="rc-ico-roll">${body}<g transform="translate(34 0)">${body}</g></g></svg>`;
 /** A sine of `cycles` across the width, centred on `y`, `a` high (negative: upside down). */
 const wave = (cycles: number, y = 7, a = 5) => {
   const pts = Array.from({ length: 69 }, (_, i) => `${(i / 2).toFixed(1)},${(y - a * Math.sin((i / 68) * cycles * 2 * Math.PI)).toFixed(2)}`);
@@ -48,7 +50,7 @@ const cyc = (hz: number) => Math.max(1, Math.round(1 + Math.log2(hz / 100) * 1.2
 const freqIco = (v: string | number) => {
   const [l, r] = String(v).split('/').map(Number);
   if (!l) return ICO(flat());
-  return ICO(r ? wave(cyc(l), 3.5, 2.6) + wave(cyc(r), 10.5, 2.6) : wave(cyc(l)));
+  return RUN(r ? wave(cyc(l), 3.5, 2.6) + wave(cyc(r), 10.5, 2.6) : wave(cyc(l)));
 };
 /** A bar filled to the level: 0 dBFS full, -60 empty; OFF a struck-out box. */
 const levelIco = (db: number) => {
@@ -59,13 +61,13 @@ const levelIco = (db: number) => {
 };
 /** L above, R below. */
 const chIco = (mode: string) =>
-  ICO((mode === 'right' ? flat(3.5) : wave(2, 3.5, 2.6)) + (mode === 'left' ? flat(10.5) : wave(2, 10.5, mode === 'invert' ? -2.6 : 2.6)));
+  RUN((mode === 'right' ? flat(3.5) : wave(2, 3.5, 2.6)) + (mode === 'left' ? flat(10.5) : wave(2, 10.5, mode === 'invert' ? -2.6 : 2.6)));
 /** The beep: `n` bursts (0: steady); `leftOnly` beeps L, R steady. */
 const beepIco = (n: number, leftOnly = false) => {
   const bursts = (y: number) => n
     ? Array.from({ length: n }, (_, i) => `<rect x="${(i * 34) / n + 1}" y="${y - 2.5}" width="${Math.max(2, 34 / n / 3)}" height="5" fill="currentColor"/>`).join('')
     : `<rect x="0" y="${y - 2.5}" width="34" height="5" fill="currentColor"/>`;
-  return ICO(leftOnly ? bursts(3.5).replace(/height="5"/g, 'height="3"') + flat(10.5) : bursts(7));
+  return RUN(leftOnly ? bursts(3.5).replace(/height="5"/g, 'height="3"') + flat(10.5) : bursts(7));
 };
 
 export class GeneratorsView {
