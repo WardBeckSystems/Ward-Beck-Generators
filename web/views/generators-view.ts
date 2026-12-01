@@ -120,8 +120,7 @@ export class GeneratorsView {
     const arpPanel = this.container.querySelector('.rc-arp-panel');
     let arpRoot: HTMLElement = this.container;
     if (this.arpHost && arpPanel) {
-      this.arpHost.innerHTML = '<div class="routing-console-rack"><div class="routing-aux-panels"></div></div>';
-      this.arpHost.querySelector('.routing-aux-panels')!.append(arpPanel);
+      this.arpHost.replaceChildren(arpPanel); // the bay is the whole tab
       arpRoot = this.arpHost;
     }
     this.attachEvents();
@@ -173,8 +172,7 @@ export class GeneratorsView {
           </div>
 
         </div>
-${this.bitSet.html()}
-${this.bitSet8.html()}
+        <div class="wbs-bay rc-spitters-bay">${this.bitSet.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.bitSet8.html()}</div>
 ${this.arp.html()}
         </div>
       </div>

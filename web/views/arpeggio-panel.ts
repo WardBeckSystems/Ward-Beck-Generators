@@ -47,30 +47,32 @@ export class ArpeggioPanel {
 
   html(): string {
     return `
-      <div class="rc-pod-panel rc-arp-panel">
-        <div class="rc-panel-title">
-          <div class="rc-panel-title-left"><strong>WBS ABS-1 BIT SPITTER ARPEGGIO</strong> <span class="rc-arp-sub">8 CH · 4 BARS · 4 OCTAVES</span></div>
-        </div>
-        <div class="rc-arp-head">
-          <div class="rc-arp-head-ctl">
-            <div class="rc-arp-bar">
-              <button type="button" class="rc-power-btn" data-arp="play">○ PLAY</button>
-              <button type="button" class="rc-power-btn" data-arp="tx">○ TRANSMIT</button>
-              <div class="rc-bs-group"><span class="rc-control-group-title">TEMPO</span>
-                <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="slower">−</button><span class="rc-arp-bpm" id="arpBpm">—</span><button type="button" class="rc-btn-sel" data-arp="faster">+</button></div></div>
-              <div class="rc-bs-group"><span class="rc-control-group-title">NOTE</span>
-                <div class="rc-btn-group" role="group" aria-label="Note length">${LENS.map(([v, l]) => `<button type="button" class="rc-btn-sel" data-arp-len="${v}">${l}</button>`).join('')}</div></div>
-              <div class="rc-bs-group"><span class="rc-control-group-title">SONG</span>
-                <div class="rc-btn-group"><button type="button" class="rc-btn-sel" data-arp="generate" title="Write a new 8-channel song">GENERATE</button><button type="button" class="rc-btn-sel" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
-              <span class="rc-bsset-wire" id="arpWire"></span>
-            </div>
-            <div class="rc-arp-tracks" role="tablist" aria-label="Tracks"></div>
-            <div class="rc-arp-track-ctl"></div>
-          </div>
-          <div class="rc-arp-meters" title="What the arpeggio is playing: CH1-CH8 of ${TX_ID}"></div>
-        </div>
-        <div class="rc-arp-roll-wrap"><canvas class="rc-arp-roll" width="${KEYS_W + STEPS * CELL_W}" height="${PITCHES * CELL_H}" aria-label="Note roll: click to add or remove a note"></canvas></div>
-        <div class="rc-bs-status" id="arpStatus"></div>
+      <div class="rc-arp-panel wbs-bay">
+        <!-- Only modules (XTM docs/MODULE-CONTRACT.md): transport, tracks, the AMS-8 meters, then the note roll
+             filling the rest of the bay -->
+        <section class="wbs-mod">
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ARP</span></div>
+          <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
+            <button type="button" class="wbs-key" data-arp="play" title="The song plays">PLAY</button>
+            <button type="button" class="wbs-key" data-arp="tx" title="AES67 .22 · 8 ch L24 48k on the network">TX</button></div></div>
+          <div class="wbs-mod-grp" data-title="TEMPO"><div class="wbs-keys">
+            <button type="button" class="wbs-key" data-arp="slower" title="Slower">−</button><span class="wbs-mod-label rc-arp-bpm" id="arpBpm">—</span><button type="button" class="wbs-key" data-arp="faster" title="Faster">+</button></div></div>
+          <div class="wbs-mod-grp" data-title="NOTE"><div class="wbs-keys" role="group" aria-label="Note length">${LENS.map(([v, l]) => `<button type="button" class="wbs-key" data-arp-len="${v}">${l}</button>`).join('')}</div></div>
+          <div class="wbs-mod-grp" data-title="SONG"><div class="wbs-keys" style="--wbs-keys:2"><button type="button" class="wbs-key" data-arp="generate" title="Write a new 8-channel song">NEW</button><button type="button" class="wbs-key" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
+        </section>
+        <section class="wbs-mod">
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>TRACKS</span></div>
+          <div class="wbs-mod-grp"><div class="wbs-keys rc-arp-tracks" style="--wbs-keys:2" role="tablist" aria-label="Tracks"></div></div>
+          <div class="rc-arp-track-ctl"></div>
+        </section>
+        <section class="wbs-mod rc-arp-meter-mod" title="What the arpeggio is playing: CH1-CH8 of ${TX_ID}">
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>AMS-8</span></div>
+          <div class="rc-arp-meters"></div>
+        </section>
+        <section class="wbs-mod rc-arp-roll-mod">
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ROLL</span></div>
+          <canvas class="rc-arp-roll" width="${KEYS_W + STEPS * CELL_W}" height="${PITCHES * CELL_H}" aria-label="Note roll: click to add or remove a note"></canvas>
+        </section>
       </div>`;
   }
 
@@ -204,18 +206,17 @@ export class ArpeggioPanel {
       const b = panel.querySelector<HTMLElement>(sel);
       if (!b) return;
       b.classList.toggle('active', on);
-      if (label) b.textContent = `${on ? '●' : '○'} ${label}`;
+      if (label) b.title = `${label} ${on ? 'on' : 'off'}`;
     };
     set('[data-arp="play"]', s.active, 'PLAY');
     set('[data-arp="tx"]', this.tx, 'TRANSMIT');
     panel.querySelector('#arpBpm')!.textContent = `${Math.round(s.bpm)} BPM`;
-    panel.querySelector('#arpWire')!.textContent = this.tx ? 'AES67 .22 · 8 ch L24 48k' : '';
     panel.querySelectorAll<HTMLElement>('[data-arp-len]').forEach((b) => b.classList.toggle('active', +b.dataset.arpLen! === this.len));
     const tracks = panel.querySelector<HTMLElement>('.rc-arp-tracks')!;
     const tkey = JSON.stringify([s.tracks.map((t) => [t.name, t.level_db]), this.sel]);
     if (tracks.dataset.key !== tkey) {
       tracks.dataset.key = tkey;
-      tracks.innerHTML = s.tracks.map((t, i) => `<button type="button" role="tab" class="rc-btn-sel rc-arp-tab${i === this.sel ? ' active' : ''}${t.level_db === null ? ' rc-arp-muted' : ''}" style="--arp-hue:${HUES[i]}" data-arp-track="${i}" aria-selected="${i === this.sel}"><b>CH ${i + 1}</b> ${t.name}</button>`).join('');
+      tracks.innerHTML = s.tracks.map((t, i) => `<button type="button" role="tab" class="wbs-key rc-arp-tab${i === this.sel ? ' active' : ''}${t.level_db === null ? ' rc-arp-muted' : ''}" style="--arp-hue:${HUES[i]}" data-arp-track="${i}" aria-selected="${i === this.sel}" title="CH ${i + 1} ${t.name}"><b>${i + 1}</b>&nbsp;${t.name}</button>`).join('');
     }
     const tr = s.tracks[this.sel];
     const ctl = panel.querySelector<HTMLElement>('.rc-arp-track-ctl')!;
@@ -223,10 +224,10 @@ export class ArpeggioPanel {
     if (ctl.dataset.key !== ckey) {
       ctl.dataset.key = ckey;
       ctl.innerHTML = `
-        <div class="rc-bs-group"><span class="rc-control-group-title">CH ${this.sel + 1} WAVE</span><div class="rc-btn-group">${(s.waves ?? ['sine', 'triangle', 'saw', 'square', 'pluck']).map((w) =>
-          `<button type="button" class="rc-btn-sel${w === tr.wave ? ' active' : ''}" data-arp-wave="${w}">${w.toUpperCase()}</button>`).join('')}</div></div>
-        <div class="rc-bs-group"><span class="rc-control-group-title">LEVEL (dBFS)</span><div class="rc-btn-group">${LEVELS.map(([v, l]) =>
-          `<button type="button" class="rc-btn-sel${v === tr.level_db ? ' active' : ''}" data-arp-level="${v === null ? 'off' : v}">${l}</button>`).join('')}</div></div>`;
+        <div class="wbs-mod-grp" data-title="CH ${this.sel + 1} WAVE"><div class="wbs-keys">${(s.waves ?? ['sine', 'triangle', 'saw', 'square', 'pluck']).map((w) =>
+          `<button type="button" class="wbs-key${w === tr.wave ? ' active' : ''}" data-arp-wave="${w}" title="${w}">${w.slice(0, 4).toUpperCase()}</button>`).join('')}</div></div>
+        <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-keys">${LEVELS.map(([v, l]) =>
+          `<button type="button" class="wbs-key${v === tr.level_db ? ' active' : ''}" data-arp-level="${v === null ? 'off' : v}">${l}</button>`).join('')}</div></div>`;
     }
     this.draw();
   }
