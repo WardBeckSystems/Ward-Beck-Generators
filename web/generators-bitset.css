@@ -140,4 +140,4 @@ body.theme-wbs-ca .rc-pod33-panel .rc-pod-out {
 #reftonesStage .rc-pod33-panel .rc-pod-out { padding: 28px 14px 30px; gap: 4px 12px; }
 #reftonesStage .rc-pod33-panel .rc-pod-out-name { font-size: 0.8rem; }
 /* the tones not on the router's POD-33 output keep a readable name (the one playing stays orange) */
-body.theme-wbs-ca .rc-pod33-panel .rc-pod-out:not(.active) .rc-pod-out-name { color: #5d5b52; }
+body.theme-wbs-ca .rc-pod33-panel .rc-pod-out:not(.playing) .rc-pod-out-name { color: #5d5b52; }
