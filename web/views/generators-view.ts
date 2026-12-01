@@ -153,7 +153,7 @@ export class GeneratorsView {
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div>
                 <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
                 <button type="button" class="rc-pod-out-name" data-pod-power="1" title="POD-33 on / off">REF ${n + 1}</button>
-                <div class="rc-quads">
+                <div class="wbs-quads rc-quads">
                 <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
                   .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-freq="${v}" title="${String(v).includes('/') ? `Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}` : l}">${freqIco(v)}<span>${l}</span></button>`).join('')}</div></div>
                 <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'Off']] as const)

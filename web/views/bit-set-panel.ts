@@ -16,7 +16,7 @@
 
 import type { GeneratorRouter } from '../host';
 import { setSpitterFile } from '../sources/pod33-generator';
-import { quads, type QuadGroup } from './quads';
+import { quads, strip, type QuadGroup } from './quads';
 
 /** Longest file kept (seconds at 48 kHz). */
 const MAX_FILE_S = 120;
@@ -41,14 +41,10 @@ const EXTRAS: Group[] = [
 ];
 
 /** A group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). */
-const groupHtml = (g: Group) => `
-  <div class="wbs-mod-grp" data-title="${g.title}"><div class="wbs-sels" role="group" aria-label="${g.title}">${g.opts
-      .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`;
+const groupHtml = (g: Group) => strip(g.title, g.opts
+  .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''));
 /** The group titled `title` of `list`, as a quadrant entry. */
-const q = (list: Group[], title: string): QuadGroup => {
-  const g = list.find((x) => x.title === title)!;
-  return { html: groupHtml(g), rows: g.opts.length + 1 };
-};
+const q = (list: Group[], title: string): QuadGroup => ({ html: groupHtml(list.find((x) => x.title === title)!) });
 
 export class BitSetPanel {
   private boundTo?: HTMLElement;

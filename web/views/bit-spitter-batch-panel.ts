@@ -95,10 +95,12 @@ export class BitSpitterBatchPanel {
     const box = mod.querySelector('.rc-batch-strips');
     if (box && key !== this.drawn) {
       this.drawn = key;
-      const q: [QuadGroup[], QuadGroup[], QuadGroup[], QuadGroup[]] = [[], [], [], []];
+      // a quadrant's flows are lines of ONE scribble strip (two pitches each: the block, then its format)
+      const lines: string[][] = [[], [], [], []];
       for (const f of flows) {
-        q[quadOf(f)].push({ rows: 3, html: `<div class="wbs-mod-label rc-batch-strip" data-batch-flow="${f.flow_id}"><b>${short(f.name)}</b>${format(f).map((t) => `<span>${t}</span>`).join('')}</div>` });
+        lines[quadOf(f)].push(`<div class="wbs-line rc-batch-strip" data-batch-flow="${f.flow_id}"><b>${short(f.name)}</b>${format(f).map((t) => `<span>${t}</span>`).join('')}</div>`);
       }
+      const q = lines.map((l): QuadGroup[] => (l.length ? [{ html: `<div class="wbs-mod-grp"><div class="wbs-lines" style="--wbs-span:2">${l.join('')}</div></div>` }] : [])) as [QuadGroup[], QuadGroup[], QuadGroup[], QuadGroup[]];
       box.innerHTML = flows.length ? quads(q) : '';
     }
     const pwr = mod.querySelector<HTMLButtonElement>('[data-batch-power]');
