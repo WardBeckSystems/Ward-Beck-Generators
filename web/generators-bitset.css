@@ -115,7 +115,7 @@ body .rc-pod-panel.wbs-rack {
   content: ''; position: absolute; inset: 18px 0; pointer-events: none;
   border-top: 1px solid #5c5a50; border-bottom: 1px solid #5c5a50;
 }
-.wbs-rack-bay { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+.wbs-rack-bay { flex: 1 1 auto; min-height: 0; display: flex; gap: 0; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
 /* each tone an M498-faced module (discovery.css .dv-m498): WBS · screw · POD-33 across the top, screw at the foot */
 .rc-pod33-panel .rc-pod-out.dv-m498 { flex: 1 0 320px; width: auto; height: auto; min-height: 0; }
 .rc-pod-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-content: start; scrollbar-width: thin; }
