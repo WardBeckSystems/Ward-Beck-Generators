@@ -1,7 +1,7 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved. */
 /**
  * Generators view (footer tab "generators").
- * POD-33 AES DARS & precision tone generator, the CBC / Radio-Canada MXL
+ * POD-33 reference tones (four, to align to loudness standards), the CBC / Radio-Canada MXL
  * test pattern studio (shown in the host's MXL tab when a cbcHost is given), and the ABS-1 Audio Bit Spitter
  * (see bit-set-panel.ts), then the Bit Spitter set: its 1, 2, 4, 8 and 16-channel flows and their AES67 transmitters (bit-spitter-set-panel.ts, TAP only).
  *
@@ -132,15 +132,15 @@ export class GeneratorsView {
         <div class="rc-pod-panel rc-pod33-panel">
           <div class="rc-panel-title">
             <div class="rc-panel-title-left">
-              <strong>WBS POD-33 AES DARS &amp; PRECISION TONE GENERATOR</strong>
+              <strong>WBS POD-33 REFERENCE TONES</strong> <span class="rc-arp-sub">ALIGN TO A LOUDNESS STANDARD</span>
             </div>
             <button type="button" id="btnTogglePod33" class="rc-power-btn ${r.pod33Engaged ? 'active' : ''}">
               ${r.pod33Engaged ? '● POD-33 ACTIVE' : '○ ACTIVATE POD-33'}
             </button>
           </div>
 
-          <!-- The four rear AES outputs: each its own frequency, level and channel / phase -->
-          <table class="rc-pod-outs" aria-label="POD-33 AES outputs">
+          <!-- The four reference tones: each its own frequency, level (the loudness standard) and channel / phase -->
+          <table class="rc-pod-outs" aria-label="POD-33 reference tones">
             <thead><tr>
               <th></th>
               <th class="rc-control-group-title">CALIBRATED FREQUENCY</th>
@@ -150,14 +150,14 @@ export class GeneratorsView {
             </tr></thead>
             <tbody>${[0, 1, 2, 3].map((n) => `
               <tr class="rc-pod-out" data-pod-row="${n}">
-                <th scope="row" class="rc-pod-out-name">AES ${n + 1}</th>
-                <td data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
+                <th scope="row" class="rc-pod-out-name">REF ${n + 1}</th>
+                <td data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
+                <td data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="CHANNEL &amp; PHASE"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
+                <td data-title="CHANNEL &amp; PHASE"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${chIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="BEEP"><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
+                <td data-title="BEEP"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${beepIco(v)}<span>${l}</span></button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">${beepIco(2, true)}<span>L only</span></button></div></td>
               </tr>`).join('')}
             </tbody>
@@ -330,7 +330,7 @@ ${this.arp.html()}
     const mark = (attr: string, match: (v: string) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!)));
     mark('data-pod-ref', (v) => v === pc.refClock);
-    // Each AES output's own buttons light from its own settings
+    // Each reference tone's own buttons light from its own settings
     const outOf = (b: Element) => r.pod33Outputs?.[+(b.getAttribute('data-pod-out') ?? r.pod33Out ?? 0)] ?? pc;
     const markOut = (attr: string, match: (v: string, o: { freq: number; levelDb: number; channelMode: string }) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!, outOf(b))));
