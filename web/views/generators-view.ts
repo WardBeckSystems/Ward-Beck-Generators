@@ -160,7 +160,9 @@ export class GeneratorsView {
                   <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beep="0" title="Steady tone (up: no beeping)"><span>STEADY</span></button>
                   <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)"><span>L ONLY</span></button></div>
                   <div class="wbs-keys rc-beep-gang" style="--wbs-keys:4" role="radiogroup" aria-label="REF ${n + 1} beeps per second">${[1, 2, 3, 4].map((v) =>
-                    `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-beep="${v}" title="A beep every 1/${v} s">${v}</button>`).join('')}</div></div>
+                    `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-beep="${v}" title="A beep every 1/${v} s, on the UTC second">${v}</button>`).join('')}</div>
+                  <div class="wbs-keys rc-beep-gang" style="--wbs-keys:3" role="radiogroup" aria-label="REF ${n + 1} pulses per second">${[1, 2, 10].map((v) =>
+                    `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-pps="${v}" title="${v} PPS: a 10 ms 400 Hz square pulse ${v} times a second, on the UTC second">${v} PPS</button>`).join('')}</div></div>
                 </div>
               </section>`).join('')}
         </div>
@@ -213,7 +215,8 @@ ${this.arp.html()}
       }
       if (d.podLvl !== undefined) return setOut({ levelDb: +d.podLvl });
       if (d.podCh !== undefined) return setOut({ channelMode: d.podCh });
-      if (d.podBeep !== undefined) return setOut({ beep: +d.podBeep });
+      if (d.podBeep !== undefined) return setOut({ beep: +d.podBeep, pps: 0 });
+      if (d.podPps !== undefined) return setOut({ pps: (r.pod33Outputs?.[out] as any)?.pps === +d.podPps ? 0 : +d.podPps, beep: 0 });
       if (d.podBeepl !== undefined) return setOut({ beepLeft: !(r.pod33Outputs?.[out] as any)?.beepLeft });
       if (d.cbcLvl !== undefined) {
         const lvl = parseFloat(d.cbcLvl);
@@ -342,7 +345,8 @@ ${this.arp.html()}
     });
     markOut('data-pod-lvl', (v, o) => +v === o.levelDb);
     markOut('data-pod-ch', (v, o) => v === o.channelMode);
-    markOut('data-pod-beep', (v, o) => +v === ((o as any).beep ?? 0));
+    markOut('data-pod-beep', (v, o) => +v === ((o as any).beep ?? 0) && !(o as any).pps);
+    markOut('data-pod-pps', (v, o) => +v === ((o as any).pps ?? 0));
     markOut('data-pod-beepl', (_v, o) => !!(o as any).beepLeft);
     root.querySelectorAll('[data-pod-row]').forEach((row) =>
       row.classList.toggle('playing', r.pod33Engaged && +row.getAttribute('data-pod-row')! === (r.pod33Out ?? 0)));

@@ -33,6 +33,8 @@ export interface Pod33Config {
   beep?: number;
   /** Beep the left channel only (the right stays steady): a stereo ident. */
   beepLeft?: boolean;
+  /** Pulses per second (1, 2, 10): a 10 ms burst of a 400 Hz square on each tick of the UTC second; 0 / absent = none. */
+  pps?: number;
   levelDb: number;         // 0, -6, -12, -14, -18, -20, -24, -40, -50, -60, -100 (off)
   refClock: 'video' | 'aes' | 'int48' | 'int96';
   channelMode: 'stereo' | 'left' | 'right' | 'invert';
@@ -175,16 +177,19 @@ export function startPod33Generator(engine: GeneratorEngine, config: Pod33Config
       const depth = ctx.createGain();
       depth.gain.value = 0.5;
       beepOsc.connect(depth);
+      // On the clock: the square starts high at the next UTC second (silent until then), as the TAP counts it
+      const startAt = ctx.currentTime + (1000 - (Date.now() % 1000)) / 1000;
       for (const g of config.beepLeft ? [leftGain] : [leftGain, rightGain]) {
         const gate = ctx.createGain();
-        gate.gain.value = 0.5; // 0.5 ± 0.5 = on / off
+        gate.gain.value = 0;
+        gate.gain.setValueAtTime(0.5, startAt); // 0.5 ± 0.5 = on / off
         depth.connect(gate.gain);
         // re-route the channel through its gate
         g.disconnect();
         g.connect(gate);
         gate.connect(merger, 0, g === leftGain ? 0 : 1);
       }
-      beepOsc.start();
+      beepOsc.start(startAt);
     }
     outGain.connect(bus);
 
