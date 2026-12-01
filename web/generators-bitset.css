@@ -30,12 +30,12 @@
 /* ABS-1 Bit Spitter arpeggio (arpeggio-panel.ts): a miniature note-roll editor, 8 tracks */
 .rc-arp-sub { font: 700 0.62rem ui-monospace, monospace; letter-spacing: 0.12em; opacity: 0.6; margin-left: 8px; }
 .rc-arp-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin: 10px 0; }
-.rc-arp-bpm { display: inline-block; min-width: 64px; text-align: center; font: 800 0.72rem ui-monospace, monospace; align-self: center; }
+.rc-arp-bpm { display: inline-block; min-width: 64px; text-align: center; font: 800 0.72rem ui-monospace, monospace; align-self: center; padding: 3px 6px; border-radius: 3px; background: #0c0d0e; color: #22c55e; }
 .rc-arp-tracks { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .rc-arp-tab { border-left: 4px solid hsl(var(--arp-hue) 80% 55%) !important; }
 .rc-arp-tab b { color: hsl(var(--arp-hue) 80% 55%); margin-right: 3px; }
 .rc-arp-tab.rc-arp-muted { opacity: 0.45; }
 .rc-arp-track-ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 6px; }
 .rc-arp-roll-wrap { overflow-x: auto; border-radius: 3px; background: rgba(0, 0, 0, 0.35); padding: 2px; }
-.rc-arp-roll { display: block; width: 100%; max-width: 1200px; min-width: 640px; image-rendering: pixelated; cursor: crosshair; color: currentColor; }
+.rc-arp-roll { display: block; width: 100%; min-width: 640px; image-rendering: pixelated; cursor: crosshair; color: currentColor; }
 .rc-arp-off .rc-arp-roll-wrap, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-track-ctl { opacity: 0.35; pointer-events: none; }
