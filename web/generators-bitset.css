@@ -69,3 +69,30 @@
   content: '✓'; color: #052e16; background: #22c55e; border-color: #22c55e; opacity: 1; box-shadow: 0 0 5px rgba(34, 197, 94, 0.7);
 }
 .wbs-bitset .rc-bs-group .rc-btn-sel:hover { background: rgba(127, 127, 127, 0.15); }
+/* the micro POD-22s on black in every theme, like the receivers' */
+body .rc-arp-meters .p22-bg { fill: #08090b; }
+
+/* ABS-1 Bit Spitter SET as the same check list (user, 2026-11-30): per AES pair, each group a column of
+   options with the chosen one ticked green; FLOW too. The size tabs stay tabs. */
+.wbs-bitset8 .rc-bs8-outs td, .wbs-bitset8 .rc-bs8-outs th { vertical-align: top; padding: 4px 13px 8px 0; }
+.wbs-bitset8 .rc-bs8-outs tbody tr + tr td, .wbs-bitset8 .rc-bs8-outs tbody tr + tr th { border-top: 1px solid rgba(127, 127, 127, 0.25); }
+.wbs-bitset8 .rc-bs8-outs .rc-btn-group,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-group { display: flex; flex-direction: column; align-items: stretch; gap: 1px; flex-wrap: nowrap; }
+.wbs-bitset8 .rc-bs8-outs .rc-btn-sel,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel {
+  display: flex; align-items: center; gap: 7px; text-align: left; justify-content: flex-start;
+  background: transparent; border: 0; box-shadow: none; padding: 2px 4px; border-radius: 3px;
+}
+.wbs-bitset8 .rc-bs8-outs .rc-btn-sel::before,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel::before {
+  content: ''; flex: none; width: 11px; height: 11px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 2px;
+  opacity: 0.7; font: 900 9px/9px ui-monospace, monospace; text-align: center;
+}
+.wbs-bitset8 .rc-bs8-outs .rc-btn-sel.active,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel.active { background: transparent; color: var(--rc-btn-fg, #1f2937); font-weight: 800; }
+.wbs-bitset8 .rc-bs8-outs .rc-btn-sel.active::before,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel.active::before {
+  content: '✓'; color: #052e16; background: #22c55e; border-color: #22c55e; opacity: 1; box-shadow: 0 0 5px rgba(34, 197, 94, 0.7);
+}
+.wbs-bitset8 .rc-bs8-outs .rc-btn-sel:hover,
+.wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel:hover { background: rgba(127, 127, 127, 0.15); }
