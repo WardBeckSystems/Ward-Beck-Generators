@@ -126,3 +126,18 @@ body.theme-wbs-ca .rc-pod33-panel .rc-pod-out {
 .rc-pod33-panel .rc-pod-out > td.rc-pod-vu { display: flex; justify-content: center; }
 .rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 210px); }
 .rc-pod33-panel .rc-pod-vu .wr-theme-meter-svg { width: 100%; height: auto; display: block; }
+/* Ref Tones fit the bay (modules full height on screen): each strip holds its four groups in two
+   columns (frequency | level, channel & phase | beep) under its name and VU; the four strips side by
+   side, scrolling left-right when the screen is narrower */
+#reftonesStage .rc-pod33-panel .rc-pod-outs { overflow-x: auto; }
+#reftonesStage .rc-pod33-panel .rc-pod-outs tbody { grid-template-columns: repeat(4, minmax(470px, 1fr)); }
+#reftonesStage .rc-pod33-panel .rc-pod-out { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; align-content: start; }
+#reftonesStage .rc-pod33-panel .rc-pod-out > .rc-pod-out-name,
+#reftonesStage .rc-pod33-panel .rc-pod-out > .rc-pod-vu { grid-column: 1 / -1; }
+#reftonesStage .rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 130px); }
+#reftonesStage .rc-pod33-panel .rc-pod-out .rc-btn-group { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#reftonesStage .rc-pod33-panel .rc-pod-out .rc-btn-sel { padding-top: 3px; padding-bottom: 3px; font-size: 0.62rem; }
+#reftonesStage .rc-pod33-panel .rc-pod-out { padding: 28px 14px 30px; gap: 4px 12px; }
+#reftonesStage .rc-pod33-panel .rc-pod-out-name { font-size: 0.8rem; }
+/* the tones not on the router's POD-33 output keep a readable name (the one playing stays orange) */
+body.theme-wbs-ca .rc-pod33-panel .rc-pod-out:not(.active) .rc-pod-out-name { color: #5d5b52; }
