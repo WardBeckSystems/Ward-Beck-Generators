@@ -141,40 +141,27 @@ export class GeneratorsView {
       <div class="routing-console-rack">
         <div class="routing-aux-panels">
         <!-- POD-33 REFERENCE TONE GENERATOR -->
-        <div class="rc-pod-panel rc-pod33-panel">
-          <div class="rc-panel-title">
-            <div class="rc-panel-title-left">
-              <strong>WBS POD-33 REFERENCE TONES</strong> <span class="rc-arp-sub">ALIGN TO A LOUDNESS STANDARD</span>
-            </div>
-            <button type="button" id="btnTogglePod33" class="rc-power-btn ${r.pod33Engaged ? 'active' : ''}">
-              ${r.pod33Engaged ? '● POD-33 ACTIVE' : '○ ACTIVATE POD-33'}
-            </button>
+        <div class="rc-pod-panel rc-pod33-panel wbs-rack">
+          <!-- Only modules, no header: the four reference tones in a frame between the module support extrusions
+               (B 9906), each module's name its power key (lit = POD-33 on) -->
+          <div class="rc-pod-outs wbs-rack-bay" aria-label="POD-33 reference tones">${[0, 1, 2, 3].map((n) => `
+              <section class="dv-m498 rc-pod-out" data-pod-row="${n}">
+                <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>POD-33</span></div>
+                <button type="button" class="rc-pod-out-name" data-pod-power="1" title="POD-33 on / off">REF ${n + 1}</button>
+                <div class="rc-pod-vu" data-pod-vu="${n}"></div>
+                <div class="rc-pod-body">
+                <div class="rc-pod-grp" data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></div>
+                <div class="rc-pod-grp" data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></div>
+                <div class="rc-pod-grp" data-title="CHANNEL &amp; PHASE"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${chIco(v)}<span>${l}</span></button>`).join('')}</div></div>
+                <div class="rc-pod-grp" data-title="BEEP"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${beepIco(v)}<span>${l}</span></button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">${beepIco(2, true)}<span>L only</span></button></div></div>
+                </div>
+                <i class="dv-screw dv-screw-bottom"></i>
+              </section>`).join('')}
           </div>
-
-          <!-- The four reference tones: each its own frequency, level (the loudness standard) and channel / phase -->
-          <table class="rc-pod-outs" aria-label="POD-33 reference tones">
-            <thead><tr>
-              <th></th>
-              <th class="rc-control-group-title">CALIBRATED FREQUENCY</th>
-              <th class="rc-control-group-title">CALIBRATED LEVEL (dBFS)</th>
-              <th class="rc-control-group-title">CHANNEL &amp; PHASE</th>
-              <th class="rc-control-group-title">BEEP</th>
-            </tr></thead>
-            <tbody>${[0, 1, 2, 3].map((n) => `
-              <tr class="rc-pod-out" data-pod-row="${n}">
-                <th scope="row" class="rc-pod-out-name">REF ${n + 1}</th>
-                <td class="rc-pod-vu" data-pod-vu="${n}"></td>
-                <td data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="CHANNEL &amp; PHASE"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${chIco(v)}<span>${l}</span></button>`).join('')}</div></td>
-                <td data-title="BEEP"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${beepIco(v)}<span>${l}</span></button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">${beepIco(2, true)}<span>L only</span></button></div></td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
         </div>
 
         <!-- CBC / RADIO-CANADA MXL TEST GENERATOR & PATTERN STUDIO -->
@@ -214,7 +201,7 @@ ${this.arp.html()}
       const t = (e.target as HTMLElement).closest('button');
       if (!t || !root.contains(t)) return;
       const d = t.dataset;
-      if (t.id === 'btnTogglePod33') return r.setPod33(!r.pod33Engaged);
+      if (t.id === 'btnTogglePod33' || d.podPower) return r.setPod33(!r.pod33Engaged);
       if (t.id === 'btnCbcPipeline') return this.toggleCbcPipeline();
       if (d.podRef !== undefined) return r.setPod33Config({ refClock: d.podRef as any });
       const out = d.podOut !== undefined ? +d.podOut : r.pod33Out ?? 0;
@@ -340,6 +327,7 @@ ${this.arp.html()}
       pod.classList.toggle('active', r.pod33Engaged);
       pod.textContent = r.pod33Engaged ? '● POD-33 ACTIVE' : '○ ACTIVATE POD-33';
     }
+    root.querySelectorAll('[data-pod-power]').forEach((b) => b.classList.toggle('active', r.pod33Engaged));
     const mark = (attr: string, match: (v: string) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!)));
     mark('data-pod-ref', (v) => v === pc.refClock);

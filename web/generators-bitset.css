@@ -97,47 +97,45 @@ body .rc-arp-meters .p22-bg { fill: #08090b; }
 .wbs-bitset8 .rc-bs8-outs .rc-btn-sel:hover,
 .wbs-bitset8 .rc-bsset-bar .rc-bs-group .rc-btn-sel:hover { background: rgba(127, 127, 127, 0.15); }
 
-/* POD-33: each rear AES output a vertical module (user, 2026-11-30): the four strips side by side, each
-   with its frequency, level, channel / phase and beep stacked down it (one or two across on a narrow screen) */
-.rc-pod33-panel .rc-pod-outs { display: block; width: 100%; }
-.rc-pod33-panel .rc-pod-outs thead { display: none; }
-.rc-pod33-panel .rc-pod-outs tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
-.rc-pod33-panel .rc-pod-out {
-  display: flex; flex-direction: column; gap: 8px; position: relative;
-  padding: 30px 16px; border: 1px solid rgba(127, 127, 127, 0.45); border-radius: 2px;
-  background: rgba(0, 0, 0, 0.06);
-}
-.rc-pod33-panel .rc-pod-out > th, .rc-pod33-panel .rc-pod-out > td { display: block; padding: 0; border: 0; }
-.rc-pod33-panel .rc-pod-out-name { text-align: center; font-size: 0.9rem; letter-spacing: 1px; }
-.rc-pod33-panel .rc-pod-out > td::before { content: attr(data-title); display: block; margin: 0 0 4px; font: 700 0.62rem ui-monospace, monospace; letter-spacing: 1px; color: var(--rc-group-title, #ea580c); }
-.rc-pod33-panel .rc-pod-out .rc-btn-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
-.rc-pod33-panel .rc-pod-out .rc-btn-sel { min-width: 0; padding-left: 2px; padding-right: 2px; }
-/* Ward-Beck.ca: the strips faced as modules (silver rails, thumb screws centred top and bottom) */
-body.theme-wbs-ca .rc-pod33-panel .rc-pod-out {
+/* POD-33 as a WBS frame (user, 2026-11-30): only modules, no header, no fluff. The module support
+   extrusions (B 9906, with trim strip) run across the top and bottom of the bay and stay there (sticky
+   north / south); the four modules stand between them the bay's full height, thumb screw top and bottom,
+   their controls scrolling inside them; the bay scrolls sideways when the screen is narrower. */
+body .rc-pod-panel.wbs-rack {
+  --wbs-extrusion: linear-gradient(180deg, #e5e3d8 0%, #c6c3b3 40%, #8c897b 100%);
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0;
+  padding: 18px 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'%3E%3Ccircle r='8.5' fill='%23111315' stroke='%23454b52' stroke-width='0.8'/%3E%3Ccircle r='6' fill='%232c3136' stroke='%23687078' stroke-width='0.9'/%3E%3Cpath d='M-4 0H4M0-4V4' stroke='%23111315' stroke-width='1.4'/%3E%3C/svg%3E") center top 6px / 18px 18px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'%3E%3Ccircle r='8.5' fill='%23111315' stroke='%23454b52' stroke-width='0.8'/%3E%3Ccircle r='6' fill='%232c3136' stroke='%23687078' stroke-width='0.9'/%3E%3Cpath d='M-4 0H4M0-4V4' stroke='%23111315' stroke-width='1.4'/%3E%3C/svg%3E") center bottom 6px / 18px 18px no-repeat,
-    linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%) left top / 6px 100% no-repeat,
-    linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%) right top / 6px 100% no-repeat,
-    #d9d6c9;
-  border-color: #8c897b;
+    var(--wbs-extrusion) left top / 100% 18px no-repeat,
+    linear-gradient(0deg, #e5e3d8 0%, #c6c3b3 40%, #8c897b 100%) left bottom / 100% 18px no-repeat,
+    #15171a !important;
 }
-/* each reference tone's stereo VU, under its name */
-.rc-pod33-panel .rc-pod-out > td.rc-pod-vu { display: flex; justify-content: center; }
-.rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 210px); }
+.wbs-rack::before { display: none !important; }
+.wbs-rack::after { /* the extrusion's shadow line and highlight, top and bottom */
+  content: ''; position: absolute; inset: 18px 0; pointer-events: none;
+  border-top: 1px solid #5c5a50; border-bottom: 1px solid #5c5a50;
+}
+.wbs-rack-bay { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+/* each tone an M498-faced module (discovery.css .dv-m498): WBS · screw · POD-33 across the top, screw at the foot */
+.rc-pod33-panel .rc-pod-out.dv-m498 { flex: 1 0 320px; width: auto; height: auto; min-height: 0; }
+.rc-pod-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-content: start; scrollbar-width: thin; }
+.rc-pod33-panel .rc-pod-out-name {
+  flex: none; align-self: center; cursor: pointer; padding: 3px 14px; border: 1px solid #8c897b; border-radius: 2px;
+  background: #ece9dc; color: #5d5b52; font: 800 0.85rem 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.12em;
+}
+/* if it glows it goes: POD-33 on lights every name, the tone on the router's output glows orange */
+.rc-pod33-panel .rc-pod-out-name.active { color: #111; background: #fff8e0; box-shadow: 0 0 8px rgba(234, 88, 12, 0.35); }
+.rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name { color: #ea580c; border-color: #ea580c; box-shadow: 0 0 10px rgba(234, 88, 12, 0.6); }
+.rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name::after { content: none; }
+.rc-pod33-panel .rc-pod-grp::before { content: attr(data-title); display: block; margin: 0 0 4px; font: 700 0.62rem ui-monospace, monospace; letter-spacing: 1px; color: var(--rc-group-title, #ea580c); }
+body.theme-wbs-ca .rc-pod33-panel .rc-pod-grp::before { color: #b4500e; }
+.rc-pod33-panel .rc-pod-out .rc-btn-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.rc-pod33-panel .rc-pod-out .rc-btn-sel { min-width: 0; padding: 3px 2px; font-size: 0.62rem; white-space: nowrap; }
+.rc-pod33-panel .rc-pod-vu { flex: none; display: flex; justify-content: center; }
+.rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 150px); }
 .rc-pod33-panel .rc-pod-vu .wr-theme-meter-svg { width: 100%; height: auto; display: block; }
-/* Ref Tones fit the bay (modules full height on screen): each strip holds its four groups in two
-   columns (frequency | level, channel & phase | beep) under its name and VU; the four strips side by
-   side, scrolling left-right when the screen is narrower */
-#reftonesStage .rc-pod33-panel .rc-pod-outs { overflow-x: auto; }
-#reftonesStage .rc-pod33-panel .rc-pod-outs tbody { grid-template-columns: repeat(4, minmax(470px, 1fr)); }
-#reftonesStage .rc-pod33-panel .rc-pod-out { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; align-content: start; }
-#reftonesStage .rc-pod33-panel .rc-pod-out > .rc-pod-out-name,
-#reftonesStage .rc-pod33-panel .rc-pod-out > .rc-pod-vu { grid-column: 1 / -1; }
-#reftonesStage .rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 130px); }
-#reftonesStage .rc-pod33-panel .rc-pod-out .rc-btn-group { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#reftonesStage .rc-pod33-panel .rc-pod-out .rc-btn-sel { padding-top: 3px; padding-bottom: 3px; font-size: 0.62rem; }
-#reftonesStage .rc-pod33-panel .rc-pod-out { padding: 28px 14px 30px; gap: 4px 12px; }
-#reftonesStage .rc-pod33-panel .rc-pod-out-name { font-size: 0.8rem; }
-/* the tones not on the router's POD-33 output keep a readable name (the one playing stays orange) */
-body.theme-wbs-ca .rc-pod33-panel .rc-pod-out:not(.playing) .rc-pod-out-name { color: #5d5b52; }
+/* the frame fills the bay: the stage and its rack wrappers hand their whole height down */
+#reftonesStage:has(.wbs-rack) { overflow: hidden; display: flex !important; flex-direction: column; }
+#reftonesStage:has(.wbs-rack) > .routing-console-rack,
+#reftonesStage:has(.wbs-rack) .routing-aux-panels { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 !important; margin: 0 !important; border: 0 !important; gap: 0; }
+#reftonesStage .wbs-rack { flex: 1 1 auto; }
