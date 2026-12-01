@@ -82,7 +82,8 @@ export class GeneratorsView {
   /** Where the POD-33 lives: the host's Ref Tones tab when given, else this view. */
   private podRoot: HTMLElement;
 
-  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null, private arpHost?: HTMLElement | null) {
+  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null, private arpHost?: HTMLElement | null,
+    private podMeter?: (host: HTMLElement, n: number) => () => void) {
     this.bitSet = new BitSetPanel(router);
     this.arp.meters = meters;
     this.cbcRoot = container;
@@ -105,6 +106,17 @@ export class GeneratorsView {
       this.podHost.querySelector('.routing-aux-panels')!.append(podPanel);
       this.podRoot = this.podHost;
     }
+    // A stereo VU on each reference tone, from the host (the router's meter for that tone)
+    const vus = [...(this.podRoot.querySelectorAll<HTMLElement>('[data-pod-vu]'))];
+    if (this.podMeter && vus.length) {
+      const draws = vus.map((h) => this.podMeter!(h, +h.dataset.podVu!));
+      const loop = () => {
+        if (!this.podRoot.isConnected) return;
+        requestAnimationFrame(loop);
+        if (this.podRoot.offsetParent !== null) draws.forEach((d) => d());
+      };
+      loop();
+    } else vus.forEach((h) => h.remove());
     // The arpeggio in its own tab, in the same rack styling
     const arpPanel = this.container.querySelector('.rc-arp-panel');
     let arpRoot: HTMLElement = this.container;
@@ -151,6 +163,7 @@ export class GeneratorsView {
             <tbody>${[0, 1, 2, 3].map((n) => `
               <tr class="rc-pod-out" data-pod-row="${n}">
                 <th scope="row" class="rc-pod-out-name">REF ${n + 1}</th>
+                <td class="rc-pod-vu" data-pod-vu="${n}"></td>
                 <td data-title="CALIBRATED FREQUENCY"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
                   .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></td>
                 <td data-title="CALIBRATED LEVEL (dBFS)"><div class="rc-btn-group" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)

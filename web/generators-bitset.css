@@ -122,3 +122,7 @@ body.theme-wbs-ca .rc-pod33-panel .rc-pod-out {
     #d9d6c9;
   border-color: #8c897b;
 }
+/* each reference tone's stereo VU, under its name */
+.rc-pod33-panel .rc-pod-out > td.rc-pod-vu { display: flex; justify-content: center; }
+.rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 210px); }
+.rc-pod33-panel .rc-pod-vu .wr-theme-meter-svg { width: 100%; height: auto; display: block; }
