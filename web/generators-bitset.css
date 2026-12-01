@@ -155,3 +155,10 @@ body.theme-wbs-ca .rc-pod33-panel .rc-pod-grp::before { color: #b4500e; }
 .rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: rc-ico-roll 1s linear infinite; }
 @keyframes rc-ico-roll { from { transform: translateX(0); } to { transform: translateX(-34px); } }
 @media (prefers-reduced-motion: reduce) { .rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: none; } }
+/* BEEP: Steady and L only, then 1 2 3 4 as one interlocked gang */
+.rc-pod-out .rc-beep-gang { margin-top: 4px; gap: 0; }
+.rc-pod-out .rc-beep-gang .wbs-key { border-radius: 0; }
+/* REF module: a tad wider; FREQUENCY | LEVEL over CHANNEL | BEEP — four quadrants, one column each */
+.rc-pod33-panel .rc-pod-out.wbs-mod { --wbs-mod-w: 270px; --wbs-mod-max: 320px; }
+.rc-pod-out .rc-quads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: start; }
+.rc-pod-out .rc-quads .wbs-sels { --wbs-keys: 1; }
