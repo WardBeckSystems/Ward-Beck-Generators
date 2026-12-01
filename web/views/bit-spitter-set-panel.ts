@@ -15,6 +15,7 @@
 
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
+import { quads, type QuadGroup } from './quads';
 
 const TAP = 'http://localhost:8467';
 export const SPITTER_SIZES = [1, 2, 4, 8, 16] as const;
@@ -67,9 +68,14 @@ export class BitSpitterSetPanel {
         <!-- Only modules: the set's control module (flow size, ACTIVE, TX, network), then one module per AES pair -->
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1 SET</span></div>
-          <div class="wbs-mod-grp" data-title="CHANNELS"><div class="wbs-keys" role="tablist" aria-label="Bit Spitter flows">${SPITTER_SIZES.map((n) =>
-            `<button type="button" role="tab" class="wbs-key" data-bsset-size="${n}" title="${n} channels: ${flowId(n)}">${n}</button>`).join('')}</div></div>
-          <div class="rc-bsset-ctl"></div>
+          ${quads([
+            [{ rows: SPITTER_SIZES.length + 1, html: `<div class="wbs-mod-grp" data-title="CHANNELS"><div class="wbs-keys" style="--wbs-keys:1" role="tablist" aria-label="Bit Spitter flows">${SPITTER_SIZES.map((n) =>
+              `<button type="button" role="tab" class="wbs-key" data-bsset-size="${n}" title="${n} channels: ${flowId(n)}">${n}</button>`).join('')}</div></div>` }],
+            [{ rows: QUALITIES.length + 1, html: `<div class="wbs-mod-grp" data-title="NETWORK"><div class="wbs-sels" style="--wbs-keys:1" role="group" aria-label="Flow quality">${QUALITIES.map(([v, l, t]) =>
+              `<button type="button" class="wbs-sel" data-bsset-q="${v}" title="${t}"><span>${l}</span></button>`).join('')}</div></div>` }],
+            [{ rows: 3, html: `<div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:1"><button type="button" class="wbs-key" data-bsset-act="active" title="The flow plays">ACTIVE</button></div></div>` }],
+            [{ rows: 3, html: `<div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:1"><button type="button" class="wbs-key" data-bsset-act="tx" title="Its AES67 transmitter on the network">TX</button></div></div>` }],
+          ])}
         </section>
         <div class="rc-bsset-body wbs-contents"></div>
       </div>`;
@@ -78,12 +84,20 @@ export class BitSpitterSetPanel {
   /** The selected flow's controls and pair rows (rebuilt when the tab changes). */
   private body(): string {
     const n = this.sel, cols = colsFor(n);
-    return Array.from({ length: pairsFor(n) }, (_, i) => `
+    return Array.from({ length: pairsFor(n) }, (_, i) => {
+      const g = (key: keyof Spitter8Pair): QuadGroup[] => cols.filter((c) => c.key === key).map((c) => ({
+        rows: c.opts.length + 1,
+        html: `<div class="wbs-mod-grp" data-title="${c.title}"><div class="wbs-sels" role="group" aria-label="${pairName(n, i)} ${c.title}">${c.opts
+          .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`,
+      }));
+      // SOURCE | LINE FAULT over LEVEL + TONE | CHANNEL B (1 channel, no B: LEVEL | TONE)
+      const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
+      return `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairName(n, i)}</span></div>${cols.map((c) => `
-          <div class="wbs-mod-grp" data-title="${c.title}"><div class="wbs-sels" role="group" aria-label="${pairName(n, i)} ${c.title}">${c.opts
-            .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`).join('')}
-        </section>`).join('');
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairName(n, i)}</span></div>
+          ${quads([g('pattern'), g('fault'), ...bottom])}
+        </section>`;
+    }).join('');
   }
 
   bind(root: HTMLElement): void {
@@ -131,13 +145,6 @@ export class BitSpitterSetPanel {
   }
 
   private render(root: HTMLElement): void {
-    const ctl = root.querySelector('.rc-bsset-panel .rc-bsset-ctl');
-    if (ctl && !ctl.firstChild) ctl.outerHTML = `
-          <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
-            <button type="button" class="wbs-key" data-bsset-act="active" title="The flow plays">ACTIVE</button>
-            <button type="button" class="wbs-key" data-bsset-act="tx" title="Its AES67 transmitter on the network">TX</button></div></div>
-          <div class="wbs-mod-grp" data-title="NETWORK"><div class="wbs-sels" style="--wbs-keys:1" role="group" aria-label="Flow quality">${QUALITIES.map(([v, l, t]) =>
-            `<button type="button" class="wbs-sel" data-bsset-q="${v}" title="${t}"><span>${l}</span></button>`).join('')}</div></div>`;
     const b = root.querySelector('.rc-bsset-panel .rc-bsset-body');
     if (b) b.innerHTML = this.body();
     this.paint(root);

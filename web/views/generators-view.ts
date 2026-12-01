@@ -3,7 +3,8 @@
  * Generators view (footer tab "generators").
  * POD-33 reference tones (four, to align to loudness standards), the CBC / Radio-Canada MXL
  * test pattern studio (shown in the host's MXL tab when a cbcHost is given), and the ABS-1 Audio Bit Spitter
- * (see bit-set-panel.ts), then the Bit Spitter set: its 1, 2, 4, 8 and 16-channel flows and their AES67 transmitters (bit-spitter-set-panel.ts, TAP only).
+ * (see bit-set-panel.ts), then the Bit Spitter set: its 1, 2, 4, 8 and 16-channel flows and their AES67 transmitters (bit-spitter-set-panel.ts, TAP only),
+ * then the batch: odd flows across the multicast blocks (bit-spitter-batch-panel.ts, TAP only).
  *
  * POD-33 and ABS-1 state lives in the Web Router (its CH 3 / CH 4 inputs
  * engage them), so these panels read and write it through the router.
@@ -12,6 +13,7 @@
 import type { GeneratorRouter } from '../host';
 import { BitSetPanel } from './bit-set-panel';
 import { BitSpitterSetPanel } from './bit-spitter-set-panel';
+import { BitSpitterBatchPanel } from './bit-spitter-batch-panel';
 import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 
 const DAEMON = 'http://localhost:8467';
@@ -74,6 +76,7 @@ export class GeneratorsView {
   private unsubscribe?: () => void;
   private bitSet: BitSetPanel;
   private bitSet8 = new BitSpitterSetPanel();
+  private batch = new BitSpitterBatchPanel();
   private arp = new ArpeggioPanel();
   private cbc: CbcStatus = {};
   private cbcTimer = 0;
@@ -128,6 +131,7 @@ export class GeneratorsView {
     this.attachEvents();
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
+    this.batch.bind(this.container);
     this.arp.bind(arpRoot);
     if (this.cbcHost !== null) this.startCbcPolling();
     this.unsubscribe?.();
@@ -164,7 +168,7 @@ export class GeneratorsView {
                   <div class="wbs-keys rc-beep-gang" style="--wbs-keys:3" role="radiogroup" aria-label="REF ${n + 1} pulses per second">${[1, 2, 10].map((v) =>
                     `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-pps="${v}" title="${v} PPS: a 10 ms 400 Hz square pulse ${v} times a second, on the UTC second">${v} PPS</button>`).join('')}</div></div>
                 </div>
-              </section>`).join('')}
+              </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
         </div>
         </div>
 
@@ -181,7 +185,7 @@ export class GeneratorsView {
           </div>
 
         </div>
-        <div class="wbs-bay rc-spitters-bay">${this.bitSet.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.bitSet8.html()}</div>
+        <div class="wbs-bay rc-spitters-bay">${this.bitSet.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.bitSet8.html()}<i class="wbs-spacer" aria-hidden="true"></i>${this.batch.html()}</div>
 ${this.arp.html()}
         </div>
       </div>
@@ -350,10 +354,17 @@ ${this.arp.html()}
     markOut('data-pod-beepl', (_v, o) => !!(o as any).beepLeft);
     root.querySelectorAll('[data-pod-row]').forEach((row) =>
       row.classList.toggle('playing', r.pod33Engaged && +row.getAttribute('data-pod-row')! === (r.pod33Out ?? 0)));
+    // A REF whose LEVEL is Off greys out the rest of its controls; the LEVEL keys stay lit to turn it back on
+    root.querySelectorAll('[data-pod-row]').forEach((row) => {
+      const o = r.pod33Outputs?.[+row.getAttribute('data-pod-row')!] ?? pc;
+      const off = o.levelDb <= -100;
+      row.querySelectorAll('.wbs-mod-grp').forEach((g) => g.classList.toggle('wbs-dim', off && !g.querySelector('[data-pod-lvl]')));
+    });
     root.querySelectorAll('[data-pod-ref] .rc-led-dot').forEach((dot) =>
       dot.classList.toggle('lit-green', dot.parentElement?.getAttribute('data-pod-ref') === pc.refClock));
     this.bitSet.paint(this.container);
     this.bitSet8.paint(this.container);
+    this.batch.paint(this.container);
     this.arp.paint();
   }
 }

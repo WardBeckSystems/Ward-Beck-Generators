@@ -16,6 +16,7 @@
 
 import type { GeneratorRouter } from '../host';
 import { setSpitterFile } from '../sources/pod33-generator';
+import { quads, type QuadGroup } from './quads';
 
 /** Longest file kept (seconds at 48 kHz). */
 const MAX_FILE_S = 120;
@@ -40,9 +41,14 @@ const EXTRAS: Group[] = [
 ];
 
 /** A group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). */
-const group = (g: Group) => `
+const groupHtml = (g: Group) => `
   <div class="wbs-mod-grp" data-title="${g.title}"><div class="wbs-sels" role="group" aria-label="${g.title}">${g.opts
       .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join('')}</div></div>`;
+/** The group titled `title` of `list`, as a quadrant entry. */
+const q = (list: Group[], title: string): QuadGroup => {
+  const g = list.find((x) => x.title === title)!;
+  return { html: groupHtml(g), rows: g.opts.length + 1 };
+};
 
 export class BitSetPanel {
   private boundTo?: HTMLElement;
@@ -79,11 +85,11 @@ export class BitSetPanel {
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div>
           <button type="button" id="btnToggleBitSpitter" class="wbs-key wbs-key-power" title="Bit Spitter on / off">ABS-1</button>
-          ${PANEL.map(group).join('')}
+          ${quads([[q(PANEL, 'LEVEL dBFS')], [q(PANEL, 'SAMPLE RATE')], [q(PANEL, 'TONE'), q(PANEL, 'VALIDITY')], [q(PANEL, 'CHANNEL B')]])}
         </section>
         <section class="wbs-mod" title="XTM extras: not on the real unit">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1 XTM</span></div>
-          ${EXTRAS.map(group).join('')}
+          ${quads([[q(EXTRAS, 'SOURCE')], [q(EXTRAS, 'LINE FAULT')], [q(EXTRAS, 'CHANNEL STATUS')], [q(EXTRAS, 'DATA')]])}
         </section>
         <input type="file" id="bsFile" accept="audio/*,.wav,.mp3" hidden>
       </div>`;
