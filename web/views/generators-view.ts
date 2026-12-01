@@ -34,6 +34,40 @@ interface CbcStatus {
   flows?: Record<string, string>;
 }
 
+/* Each POD-33 option drawn as what it does (34 x 14, currentColor): the wave, the level, the
+   channels, the beep. */
+const ICO = (body: string) => `<svg class="rc-pod-ico" viewBox="0 0 34 14" aria-hidden="true">${body}</svg>`;
+/** A sine of `cycles` across the width, centred on `y`, `a` high (negative: upside down). */
+const wave = (cycles: number, y = 7, a = 5) => {
+  const pts = Array.from({ length: 69 }, (_, i) => `${(i / 2).toFixed(1)},${(y - a * Math.sin((i / 68) * cycles * 2 * Math.PI)).toFixed(2)}`);
+  return `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+};
+const flat = (y = 7) => `<line x1="0" y1="${y}" x2="34" y2="${y}" stroke="currentColor" stroke-width="1.2"/>`;
+/** Cycles drawn for a frequency (log: 100 Hz one cycle … 20 kHz ten). */
+const cyc = (hz: number) => Math.max(1, Math.round(1 + Math.log2(hz / 100) * 1.2));
+const freqIco = (v: string | number) => {
+  const [l, r] = String(v).split('/').map(Number);
+  if (!l) return ICO(flat());
+  return ICO(r ? wave(cyc(l), 3.5, 2.6) + wave(cyc(r), 10.5, 2.6) : wave(cyc(l)));
+};
+/** A bar filled to the level: 0 dBFS full, -60 empty; OFF a struck-out box. */
+const levelIco = (db: number) => {
+  const frame = `<rect x="0.6" y="3.6" width="32.8" height="6.8" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+  if (db <= -100) return ICO(frame + `<line x1="2" y1="12" x2="32" y2="2" stroke="currentColor" stroke-width="1.2"/>`);
+  const w = Math.max(1, (32 * (db + 60)) / 60);
+  return ICO(frame + `<rect x="1" y="4" width="${w.toFixed(1)}" height="6" fill="currentColor"/>`);
+};
+/** L above, R below. */
+const chIco = (mode: string) =>
+  ICO((mode === 'right' ? flat(3.5) : wave(2, 3.5, 2.6)) + (mode === 'left' ? flat(10.5) : wave(2, 10.5, mode === 'invert' ? -2.6 : 2.6)));
+/** The beep: `n` bursts (0: steady); `leftOnly` beeps L, R steady. */
+const beepIco = (n: number, leftOnly = false) => {
+  const bursts = (y: number) => n
+    ? Array.from({ length: n }, (_, i) => `<rect x="${(i * 34) / n + 1}" y="${y - 2.5}" width="${Math.max(2, 34 / n / 3)}" height="5" fill="currentColor"/>`).join('')
+    : `<rect x="0" y="${y - 2.5}" width="34" height="5" fill="currentColor"/>`;
+  return ICO(leftOnly ? bursts(3.5).replace(/height="5"/g, 'height="3"') + flat(10.5) : bursts(7));
+};
+
 export class GeneratorsView {
   private unsubscribe?: () => void;
   private bitSet: BitSetPanel;
@@ -45,11 +79,14 @@ export class GeneratorsView {
 
   /** Where the CBC panel lives: the host's MXL tab when given, else this view. */
   private cbcRoot: HTMLElement;
+  /** Where the POD-33 lives: the host's Ref Tones tab when given, else this view. */
+  private podRoot: HTMLElement;
 
-  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory) {
+  constructor(private container: HTMLElement, private router: GeneratorRouter, private cbcHost?: HTMLElement | null, meters?: MeterRackFactory, private podHost?: HTMLElement | null) {
     this.bitSet = new BitSetPanel(router);
     this.arp.meters = meters;
     this.cbcRoot = container;
+    this.podRoot = container;
   }
 
   build(): void {
@@ -58,6 +95,13 @@ export class GeneratorsView {
     if (this.cbcHost && cbcPanel) {
       this.cbcHost.replaceChildren(cbcPanel);
       this.cbcRoot = this.cbcHost;
+    }
+    // The POD-33 in its own tab (Ref Tones), in the same rack styling
+    const podPanel = this.container.querySelector('.rc-pod33-panel');
+    if (this.podHost && podPanel) {
+      this.podHost.innerHTML = '<div class="routing-console-rack"><div class="routing-aux-panels"></div></div>';
+      this.podHost.querySelector('.routing-aux-panels')!.append(podPanel);
+      this.podRoot = this.podHost;
     }
     this.attachEvents();
     this.bitSet.bind(this.container);
@@ -75,7 +119,7 @@ export class GeneratorsView {
       <div class="routing-console-rack">
         <div class="routing-aux-panels">
         <!-- POD-33 REFERENCE TONE GENERATOR -->
-        <div class="rc-pod-panel">
+        <div class="rc-pod-panel rc-pod33-panel">
           <div class="rc-panel-title">
             <div class="rc-panel-title-left">
               <strong>WBS POD-33 AES DARS &amp; PRECISION TONE GENERATOR</strong>
@@ -98,13 +142,13 @@ export class GeneratorsView {
               <tr class="rc-pod-out" data-pod-row="${n}">
                 <th scope="row" class="rc-pod-out-name">AES ${n + 1}</th>
                 <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${l}</button>`).join('')}</div></td>
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-freq="${v}"${String(v).includes('/') ? ` title="Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}"` : ''}>${freqIco(v)}<span>${l}</span></button>`).join('')}</div></td>
                 <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'OFF']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${l}</button>`).join('')}</div></td>
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-lvl="${v}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></td>
                 <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${l}</button>`).join('')}</div></td>
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-ch="${v}"${v === 'invert' ? ' title="Phase invert 180° on the right channel"' : ''}>${chIco(v)}<span>${l}</span></button>`).join('')}</div></td>
                 <td><div class="rc-btn-group" role="group" aria-label="AES ${n + 1} beep">${([[0, 'Off'], [1, '1/1'], [2, '1/2'], [3, '1/3'], [4, '1/4']] as const)
-                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${l}</button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">L only</button></div></td>
+                  .map(([v, l]) => `<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beep="${v}" title="${v ? `A beep every ${l} s` : 'Steady tone'}">${beepIco(v)}<span>${l}</span></button>`).join('')}<button type="button" class="rc-btn-sel" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)">${beepIco(2, true)}<span>L only</span></button></div></td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -141,7 +185,7 @@ ${this.arp.html()}
 
   private attachEvents(): void {
     const r = this.router;
-    const roots = this.cbcRoot === this.container ? [this.container] : [this.container, this.cbcRoot];
+    const roots = [...new Set([this.container, this.cbcRoot, this.podRoot])];
 
     const onClick = (root: HTMLElement) => (e: Event) => {
       const t = (e.target as HTMLElement).closest('button');
@@ -264,7 +308,7 @@ ${this.arp.html()}
 
   /** Mirror router generator state onto buttons and LEDs. */
   private refresh(): void {
-    const root = this.container;
+    const root = this.podRoot;
     const r = this.router;
     const pc = r.pod33Config;
 
@@ -292,8 +336,8 @@ ${this.arp.html()}
       row.classList.toggle('playing', r.pod33Engaged && +row.getAttribute('data-pod-row')! === (r.pod33Out ?? 0)));
     root.querySelectorAll('[data-pod-ref] .rc-led-dot').forEach((dot) =>
       dot.classList.toggle('lit-green', dot.parentElement?.getAttribute('data-pod-ref') === pc.refClock));
-    this.bitSet.paint(root);
-    this.bitSet8.paint(root);
+    this.bitSet.paint(this.container);
+    this.bitSet8.paint(this.container);
     this.arp.paint();
   }
 }
