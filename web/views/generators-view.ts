@@ -152,7 +152,7 @@ export class GeneratorsView {
               <section class="wbs-mod rc-pod-out" data-pod-row="${n}">
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div>
                 <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
-                <button type="button" class="rc-pod-out-name" data-pod-power="1" title="POD-33 on / off">REF ${n + 1}</button>
+                <button type="button" class="rc-pod-out-name" data-pod-power="${n}" title="REF ${n + 1} on / off">REF ${n + 1}</button>
                 <div class="wbs-quads rc-quads">
                 <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
                   .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-freq="${v}" title="${String(v).includes('/') ? `Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}` : l}">${freqIco(v)}<span>${l}</span></button>`).join('')}</div></div>
@@ -208,7 +208,8 @@ ${this.arp.html()}
       const t = (e.target as HTMLElement).closest('button');
       if (!t || !root.contains(t)) return;
       const d = t.dataset;
-      if (t.id === 'btnTogglePod33' || d.podPower) return r.setPod33(!r.pod33Engaged);
+      if (t.id === 'btnTogglePod33') return r.setPod33(!r.pod33Engaged);
+      if (d.podPower !== undefined) return this.toggleRef(+d.podPower);
       if (t.id === 'btnCbcPipeline') return this.toggleCbcPipeline();
       if (d.podRef !== undefined) return r.setPod33Config({ refClock: d.podRef as any });
       const out = d.podOut !== undefined ? +d.podOut : r.pod33Out ?? 0;
@@ -325,6 +326,22 @@ ${this.arp.html()}
   }
 
   /** Mirror router generator state onto buttons and LEDs. */
+  /** REF n is on: the POD-33 runs and it is sending that output (one output plays at a time). */
+  private refOn(n: number): boolean {
+    return !!this.router.pod33Engaged && (this.router.pod33Out ?? 0) === n;
+  }
+
+  /**
+   * REF n's own key (user, 2026-12-03: "REF 1 turns on 2 3 4", "turning on 2 turns on 1"): it plays that
+   * output, and only its key lights; pressed again while it plays, the POD-33 stops.
+   */
+  private toggleRef(n: number): void {
+    const r = this.router;
+    if (this.refOn(n)) return r.setPod33(false);
+    if (r.playPod33Output) return r.playPod33Output(n);
+    r.setPod33(true); // an older host without per-output play: the POD-33 as one unit
+  }
+
   private refresh(): void {
     const root = this.podRoot;
     const r = this.router;
@@ -335,7 +352,7 @@ ${this.arp.html()}
       pod.classList.toggle('active', r.pod33Engaged);
       pod.textContent = r.pod33Engaged ? '● POD-33 ACTIVE' : '○ ACTIVATE POD-33';
     }
-    root.querySelectorAll('[data-pod-power]').forEach((b) => b.classList.toggle('active', r.pod33Engaged));
+    root.querySelectorAll('[data-pod-power]').forEach((b) => b.classList.toggle('active', this.refOn(+b.getAttribute('data-pod-power')!)));
     const mark = (attr: string, match: (v: string) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!)));
     mark('data-pod-ref', (v) => v === pc.refClock);
@@ -353,7 +370,7 @@ ${this.arp.html()}
     markOut('data-pod-pps', (v, o) => +v === ((o as any).pps ?? 0));
     markOut('data-pod-beepl', (_v, o) => !!(o as any).beepLeft);
     root.querySelectorAll('[data-pod-row]').forEach((row) =>
-      row.classList.toggle('playing', r.pod33Engaged && +row.getAttribute('data-pod-row')! === (r.pod33Out ?? 0)));
+      row.classList.toggle('playing', this.refOn(+row.getAttribute('data-pod-row')!)));
     // A REF whose LEVEL is Off greys out the rest of its controls; the LEVEL keys stay lit to turn it back on
     root.querySelectorAll('[data-pod-row]').forEach((row) => {
       const o = r.pod33Outputs?.[+row.getAttribute('data-pod-row')!] ?? pc;

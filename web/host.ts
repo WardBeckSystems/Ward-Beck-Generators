@@ -30,6 +30,8 @@ export interface GeneratorRouter {
   /** Which output is playing. */
   pod33Out?: number;
   setPod33Output?(n: number, patch: Partial<Pick<Pod33Config, 'freq' | 'freqR' | 'levelDb' | 'channelMode' | 'beep' | 'beepLeft' | 'pps'>>): void;
+  /** Play output n: it becomes the one the POD-33 sends, and the POD-33 runs (optional for older hosts). */
+  playPod33Output?(n: number): void;
   pod33Engaged: boolean;
   bitBuddyConfig: BitBuddyConfig;
   bitBuddyEngaged: boolean;
