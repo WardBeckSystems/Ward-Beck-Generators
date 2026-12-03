@@ -108,7 +108,6 @@ body .rc-pod-panel.wbs-rack {
 .rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name { color: #ea580c; border-color: #ea580c; box-shadow: 0 0 10px rgba(234, 88, 12, 0.6); }
 .rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name::after { content: none; }
 .rc-pod33-panel .rc-pod-grp::before { content: attr(data-title); display: block; margin: 0 0 4px; font: 700 0.62rem ui-monospace, monospace; letter-spacing: 1px; color: var(--rc-group-title, #ea580c); }
-body.theme-wbs-ca .rc-pod33-panel .rc-pod-grp::before { color: #b4500e; }
 .rc-pod33-panel .rc-pod-out .rc-btn-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
 .rc-pod33-panel .rc-pod-out .rc-btn-sel { min-width: 0; padding: 3px 2px; font-size: 0.62rem; white-space: nowrap; }
 .rc-pod33-panel .rc-pod-vu { flex: none; display: flex; justify-content: center; }
