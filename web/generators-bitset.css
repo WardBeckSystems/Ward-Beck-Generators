@@ -145,3 +145,15 @@ body .rc-pod-panel.wbs-rack {
 .rc-pod33-panel .rc-pod-out .wbs-mod-meter.rc-pod-vu { flex: 1 1 0; min-height: 48px; width: 90%; display: flex; justify-content: center; align-items: flex-start; }
 .rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: auto !important; height: 100%; max-width: 100%; display: flex; justify-content: center; }
 .rc-pod33-panel .rc-pod-vu .wr-theme-meter-svg { width: auto; height: 100%; max-width: 100%; }
+
+/* POD-33 OUTPUTS (user, 2026-12-03): the four REF meters on one module, stacked REF 1 … 4, as wide as a meter
+   a quarter of the bay high; the name lights while its REF plays (if it glows it goes) */
+.rc-pod33-panel .wbs-mod.rc-pod-meters { flex: 0 0 auto; width: auto; max-width: none; aspect-ratio: 0.62; gap: 2px; }
+.rc-pod-meters .rc-pod-meter-row { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.rc-pod-meters .rc-pod-meter-name { flex: none; font: 800 0.6rem 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.08em; color: var(--wbs-ink, #e6eaee); opacity: 0.6; }
+.rc-pod-meters .rc-pod-meter-row.playing .rc-pod-meter-name { opacity: 1; color: #ea580c; text-shadow: 0 0 6px rgba(234, 88, 12, 0.6); }
+.rc-pod-meters .wbs-mod-meter.rc-pod-vu { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
+/* REF modules without their meter: the keys take the room, a taller pitch (the bay's, × 1.3; the fit still
+   shrinks the bay's pitch if it must) */
+.rc-pod33-panel .rc-pod-out.wbs-mod { --rc-ref-row: calc(var(--wbs-row, 22px) * 1.3); }
+.rc-pod33-panel .rc-pod-out .wbs-quads { --wbs-row: var(--rc-ref-row); flex: 1 1 auto; align-content: space-evenly; }

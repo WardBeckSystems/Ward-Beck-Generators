@@ -67,7 +67,7 @@ export class BitSpitterSetPanel {
       <div class="rc-bsset-panel wbs-contents">
         <!-- Only modules: the set's control module (flow size, ACTIVE, TX, network), then one module per AES pair -->
         <section class="wbs-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1 SET</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">SET</div>
           ${quads([
             [{ html: strip('CHANNELS', SPITTER_SIZES.map((n) =>
               `<button type="button" role="tab" class="wbs-sel" data-bsset-size="${n}" title="${n} channels: ${flowId(n)}"><span>${n} ch</span></button>`).join(''), 'Bit Spitter flows', 'tablist') }],
@@ -94,7 +94,7 @@ export class BitSpitterSetPanel {
       const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
       return `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairName(n, i)}</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
           ${quads([g('pattern'), g('fault'), ...bottom])}
         </section>`;
     }).join('');

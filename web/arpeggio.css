@@ -26,6 +26,6 @@ body .rc-arp-vu .p22-bg { fill: #08090b; }
 
 /* CH: the picked track's voice — TONE or DRUM, LEVEL, and a drum's TUNE and DECAY (greyed out for a tone) */
 .rc-arp-ch-mod .wbs-sels { --wbs-keys: 2; }
-.rc-arp-ch-mod .wbs-mod-top .rc-arp-ch { color: hsl(var(--arp-hue, 0) 75% 60%); }
+.rc-arp-ch-mod .rc-arp-ch { color: hsl(var(--arp-hue, 0) 75% 60%); }
 
 .rc-arp-off .rc-arp-roll, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-ch-mod > .wbs-mod-grp { opacity: 0.35; pointer-events: none; }

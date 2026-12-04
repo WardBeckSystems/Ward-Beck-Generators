@@ -82,7 +82,7 @@ export class ArpeggioPanel {
         <!-- Only modules (XTM docs/MODULE-CONTRACT.md): transport, the tracks (a meter under each), the
              selected channel's voice, then the note roll filling the rest of the bay -->
         <section class="wbs-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ARP</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span></span></div><div class="wbs-mod-does">ARP</div>
           <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
             <button type="button" class="wbs-key" data-arp="play" title="The song plays">PLAY</button>
             <button type="button" class="wbs-key" data-arp="tx" title="AES67 .22 · 8 ch L24 48k on the network">TX</button></div></div>
@@ -92,7 +92,7 @@ export class ArpeggioPanel {
           <div class="wbs-mod-grp" data-title="SONG"><div class="wbs-keys" style="--wbs-keys:2"><button type="button" class="wbs-key" data-arp="generate" title="Write a new 8-channel song">NEW</button><button type="button" class="wbs-key" data-arp="clear" title="Every track empty">CLEAR</button></div></div>
         </section>
         <section class="wbs-mod rc-arp-tracks-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>TRACKS</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span></span></div><div class="wbs-mod-does">TRACKS</div>
           <div class="rc-arp-tracks" role="tablist" aria-label="Tracks">${Array.from({ length: TRACKS }, (_, i) => `
             <div class="rc-arp-trk" style="--arp-hue:${HUES[i]}">
               <button type="button" role="tab" class="wbs-sel rc-arp-tab" data-arp-track="${i}"><i class="rc-arp-ico"></i><b>${i + 1}</b><span></span></button>
@@ -101,7 +101,7 @@ export class ArpeggioPanel {
           </div>
         </section>
         <section class="wbs-mod rc-arp-ch-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span class="rc-arp-ch">CH 1</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span></span></div><div class="wbs-mod-does rc-arp-ch">CH 1</div>
           <div class="wbs-mod-grp" data-title="TONE"><div class="wbs-sels" role="group" aria-label="Tone">${TONES.map(([w, l, d]) =>
             `<button type="button" class="wbs-sel" data-arp-wave="${w}" title="${l}">${ICON(d)}<span>${l}</span></button>`).join('')}</div></div>
           <div class="wbs-mod-grp" data-title="DRUM"><div class="wbs-sels" role="group" aria-label="Drum">${DRUMS.map(([w, l, d]) =>
@@ -112,7 +112,7 @@ export class ArpeggioPanel {
           <div class="wbs-mod-grp rc-arp-decay" data-title="DECAY ms"><div class="wbs-keys" style="--wbs-keys:${ROW_KEYS}"></div></div>
         </section>
         <section class="wbs-mod rc-arp-roll-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ROLL</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span></span></div><div class="wbs-mod-does">ROLL</div>
           <canvas class="rc-arp-roll" width="${KEYS_W + STEPS * CELL_W}" height="${PITCHES * CELL_H}" aria-label="Note roll: click to add or remove a note"></canvas>
         </section>
       </div>`;

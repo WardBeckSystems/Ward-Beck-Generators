@@ -45,7 +45,7 @@ export class BitSpitterBatchPanel {
   html(): string {
     return `
         <section class="wbs-mod rc-batch-mod" aria-label="Bit Spitter batch">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1 BATCH</span></div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BATCH</div>
           <button type="button" class="wbs-key wbs-key-power" data-batch-power="1" title="The batch: every flow on the network, announced on SAP">BATCH</button>
           <div class="rc-batch-strips"></div>
         </section>`;

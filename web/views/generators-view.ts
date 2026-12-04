@@ -150,8 +150,7 @@ export class GeneratorsView {
                the REF name the power key (lit = POD-33 on), then latching keys -->
           ${[0, 1, 2, 3].map((n) => `
               <section class="wbs-mod rc-pod-out" data-pod-row="${n}">
-                <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div>
-                <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
+                <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <button type="button" class="rc-pod-out-name" data-pod-power="${n}" title="REF ${n + 1} on / off">REF ${n + 1}</button>
                 <div class="wbs-quads rc-quads">
                 <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
@@ -169,6 +168,13 @@ export class GeneratorsView {
                     `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-pps="${v}" title="${v} PPS: a 10 ms 400 Hz square pulse ${v} times a second, on the UTC second">${v} PPS</button>`).join('')}</div></div>
                 </div>
               </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
+          <i class="wbs-spacer" aria-hidden="true"></i>
+          <!-- the four REF meters on one output module, stacked REF 1 … 4; the REF modules keep only their keys,
+               spread over the room the meters left (user, 2026-12-03) -->
+          <section class="wbs-mod rc-pod-meters" aria-label="POD-33 output meters">
+            <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">OUTPUTS</div>
+            ${[0, 1, 2, 3].map((n) => `<div class="rc-pod-meter-row" data-pod-row="${n}"><span class="rc-pod-meter-name">REF ${n + 1}</span><div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div></div>`).join('')}
+          </section>
         </div>
         </div>
 
