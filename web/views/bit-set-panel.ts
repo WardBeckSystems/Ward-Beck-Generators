@@ -16,7 +16,7 @@
 
 import type { GeneratorRouter } from '../host';
 import { setSpitterFile } from '../sources/pod33-generator';
-import { quads, strip, type QuadGroup } from './quads';
+import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 
 /** Longest file kept (seconds at 48 kHz). */
 const MAX_FILE_S = 120;
@@ -80,6 +80,7 @@ export class BitSetPanel {
         <!-- Only modules: the ABS-1 (its name is the power key), then the XTM extras the real unit lacks -->
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BIT SPITTER</div>
+          ${spitterMeter('wbs-flow-bit-spitter', [0, 1])}
           <button type="button" id="btnToggleBitSpitter" class="wbs-key wbs-key-power" title="Bit Spitter on / off">ABS-1</button>
           ${quads([[q(PANEL, 'LEVEL dBFS')], [q(PANEL, 'SAMPLE RATE')], [q(PANEL, 'TONE'), q(PANEL, 'VALIDITY')], [q(PANEL, 'CHANNEL B')]])}
         </section>

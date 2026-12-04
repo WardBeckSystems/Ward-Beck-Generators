@@ -75,6 +75,8 @@ const beepIco = (n: number, leftOnly = false) => {
 export class GeneratorsView {
   private unsubscribe?: () => void;
   private bitSet: BitSetPanel;
+  /** The host's micro POD-22 bars (the spitters' meters). */
+  private meters?: MeterRackFactory;
   private bitSet8 = new BitSpitterSetPanel();
   private batch = new BitSpitterBatchPanel();
   private arp = new ArpeggioPanel();
@@ -91,8 +93,34 @@ export class GeneratorsView {
     private podMeter?: (host: HTMLElement, n: number) => () => void) {
     this.bitSet = new BitSetPanel(router);
     this.arp.meters = meters;
+    this.meters = meters;
     this.cbcRoot = container;
     this.podRoot = container;
+  }
+
+  /** Every spitter's meter ([data-bs-flow] on top of its module): bars from the host, redrawn every frame
+   *  while the tab shows; a module redrawn (the SET's flow size) gets new bars. */
+  private spitterMeters(): void {
+    const make = this.meters;
+    const root = this.container;
+    if (!make) { root.querySelectorAll('.bs-meter').forEach((m) => m.remove()); return; }
+    const draws = new Map<HTMLElement, () => void>();
+    const loop = () => {
+      if (!root.isConnected) return;
+      requestAnimationFrame(loop);
+      if (root.offsetParent === null) return;
+      for (const h of draws.keys()) if (!h.isConnected) draws.delete(h);
+      root.querySelectorAll<HTMLElement>('[data-bs-flow]').forEach((h) => {
+        if (draws.has(h)) return;
+        draws.set(h, make(h, h.dataset.bsFlow!));
+      });
+      draws.forEach((d, h) => {
+        d();
+        // the bars fill their slots (the POD-22 draws them at its own aspect)
+        h.querySelectorAll('svg:not([preserveAspectRatio])').forEach((v) => v.setAttribute('preserveAspectRatio', 'none'));
+      });
+    };
+    loop();
   }
 
   build(): void {
@@ -132,6 +160,7 @@ export class GeneratorsView {
     this.bitSet.bind(this.container);
     this.bitSet8.bind(this.container);
     this.batch.bind(this.container);
+    this.spitterMeters();
     this.arp.bind(arpRoot);
     if (this.cbcHost !== null) this.startCbcPolling();
     this.unsubscribe?.();

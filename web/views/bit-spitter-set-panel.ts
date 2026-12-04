@@ -15,7 +15,7 @@
 
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
-import { quads, strip, type QuadGroup } from './quads';
+import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 
 const TAP = 'http://localhost:8467';
 export const SPITTER_SIZES = [1, 2, 4, 8, 16] as const;
@@ -68,6 +68,7 @@ export class BitSpitterSetPanel {
         <!-- Only modules: the set's control module (flow size, ACTIVE, TX, network), then one module per AES pair -->
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">SET</div>
+          <div class="bs-set-meter"></div>
           ${quads([
             [{ html: strip('CHANNELS', SPITTER_SIZES.map((n) =>
               `<button type="button" role="tab" class="wbs-sel" data-bsset-size="${n}" title="${n} channels: ${flowId(n)}"><span>${n} ch</span></button>`).join(''), 'Bit Spitter flows', 'tablist') }],
@@ -95,6 +96,7 @@ export class BitSpitterSetPanel {
       return `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
+          ${spitterMeter(flowId(n), n === 1 ? [0] : [2 * i, 2 * i + 1])}
           ${quads([g('pattern'), g('fault'), ...bottom])}
         </section>`;
     }).join('');
@@ -147,6 +149,9 @@ export class BitSpitterSetPanel {
   private render(root: HTMLElement): void {
     const b = root.querySelector('.rc-bsset-panel .rc-bsset-body');
     if (b) b.innerHTML = this.body();
+    // the SET module meters the whole flow: a bar per channel
+    const m = root.querySelector('.rc-bsset-panel .bs-set-meter');
+    if (m) m.innerHTML = spitterMeter(flowId(this.sel), Array.from({ length: this.sel }, (_, c) => c));
     this.paint(root);
   }
 

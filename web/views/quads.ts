@@ -21,3 +21,8 @@ export function quads(q: [QuadGroup[], QuadGroup[], QuadGroup[], QuadGroup[]]): 
 export function strip(title: string, lines: string, aria = title, role = 'group'): string {
   return `<div class="wbs-mod-grp"${title ? ` data-title="${title}"` : ''}><div class="wbs-sels" role="${role}" aria-label="${aria}">${lines}</div></div>`;
 }
+
+/** A spitter's meter on top of its module (user, 2026-12-03: "each spitter needs a meter"): a bar per channel
+ *  `chans` of `flow`; the view fills the [data-meter-ch] slots from the host's micro POD-22s (GeneratorsView). */
+export const spitterMeter = (flow: string, chans: number[]): string =>
+  `<div class="wbs-mod-meter bs-meter" data-bs-flow="${flow}" aria-hidden="true">${chans.map((c) => `<div class="bs-meter-ch" data-meter-ch="${c}"></div>`).join('')}</div>`;

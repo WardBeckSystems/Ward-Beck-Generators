@@ -157,3 +157,9 @@ body .rc-pod-panel.wbs-rack {
    shrinks the bay's pitch if it must) */
 .rc-pod33-panel .rc-pod-out.wbs-mod { --rc-ref-row: calc(var(--wbs-row, 22px) * 1.3); }
 .rc-pod33-panel .rc-pod-out .wbs-quads { --wbs-row: var(--rc-ref-row); flex: 1 1 auto; align-content: space-evenly; }
+
+/* a spitter's meter on top of its module (quads.ts spitterMeter): a micro POD-22 bar per channel */
+.bs-set-meter { display: contents; }
+.bs-meter { display: flex; gap: 2px; justify-content: center; height: 52px; padding: 2px 3px; box-sizing: border-box; margin-bottom: 4px; background: #08090b; border-radius: 2px; }
+.bs-meter-ch { flex: 1 1 0; min-width: 0; max-width: 20px; display: flex; }
+.bs-meter-ch svg { width: 100% !important; height: 100% !important; }
