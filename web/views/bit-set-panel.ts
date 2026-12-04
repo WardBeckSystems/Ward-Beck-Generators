@@ -15,7 +15,8 @@
  */
 
 import type { GeneratorRouter } from '../host';
-import { setSpitterFile } from '../sources/pod33-generator';
+import { setSpitterFile, type BitBuddyConfig } from '../sources/pod33-generator';
+import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 
 /** Longest file kept (seconds at 48 kHz). */
@@ -39,6 +40,30 @@ const EXTRAS: Group[] = [
   { title: 'CHANNEL STATUS', attr: 'abb-pro', opts: [['pro', 'Professional'], ['cons', 'Consumer']] },
   { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio']] },
 ];
+
+/** Which keys light for the settings `b`, per group attribute (paint and the API card share it). */
+const LIT: Record<string, (v: string, b: BitBuddyConfig) => boolean> = {
+  'bs-lvl': (v, b) => (v === 'off' ? b.level === null : +v === b.level),
+  'bs-tone': (v, b) => +v === b.tone,
+  'bs-rate': (v, b) => (v === 'ext' ? b.ext : !b.ext && +v === b.sampleRate),
+  'bs-chb': (v, b) => (v === 'cycle' ? b.cycle : v === 'invert' ? b.invert : b.bOff),
+  'bs-valid': (v, b) => (v === 'invalid') === b.invalid,
+  'abb-pat': (v, b) => v === b.pattern,
+  'bs-fault': (v, b) => v === (b.fault ?? 'clean'),
+  'abb-pro': (v, b) => (v === 'pro') === b.proMode,
+  'abb-data': (v, b) => v === b.audioData,
+};
+/** The /api/bitbuddy field each group sets. */
+const FIELD: Record<string, string> = {
+  'bs-lvl': 'level_db', 'bs-tone': 'tone_hz', 'bs-rate': 'sample_rate, ext', 'bs-chb': 'ch_b', 'bs-valid': 'validity',
+  'abb-pat': 'pattern', 'bs-fault': 'fault', 'abb-pro': 'pro_mode', 'abb-data': 'audio_data',
+};
+/** The Audio Tap's /api/bitbuddy body for the settings `b` (as the Web Router's bitBuddyPayload sends it). */
+const payload = (b: BitBuddyConfig, extLocked: boolean) => ({
+  active: true, pattern: b.pattern, pro_mode: b.proMode, audio_data: b.audioData === 'audio', sample_rate: b.sampleRate,
+  level_db: b.level, tone_hz: b.tone, ext: b.ext, ch_b: b.bOff ? 'off' : b.invert ? (b.cycle ? 'cycle_invert' : 'invert') : b.cycle ? 'cycle' : 'on',
+  validity: b.invalid, fault: b.fault ?? 'clean', ext_locked: extLocked,
+});
 
 /** A group of latching keys (the WBS module contract, XTM docs/MODULE-CONTRACT.md). */
 const groupHtml = (g: Group) => strip(g.title, g.opts
@@ -112,36 +137,72 @@ export class BitSetPanel {
   }
 
   private press(t: HTMLElement): void {
+    const c = this.change(t);
+    if (!c) return;
+    if ('power' in c) return this.router.setBitBuddy(c.power);
+    this.router.setBitBuddyConfig(c.patch);
+  }
+
+  /** What a key does: the power key switches the unit, every other key changes the settings. */
+  private change(t: HTMLElement): { power: boolean } | { patch: Partial<BitBuddyConfig> } | null {
     const r = this.router, b = r.bitBuddyConfig, d = t.dataset;
-    if (t.id === 'btnToggleBitSpitter') return r.setBitBuddy(!r.bitBuddyEngaged);
-    if (d.bsLvl !== undefined) return r.setBitBuddyConfig({ level: d.bsLvl === 'off' ? null : (+d.bsLvl as 0 | -12 | -20) });
-    if (d.bsTone !== undefined) return r.setBitBuddyConfig({ tone: +d.bsTone as 1000 | 400 });
+    const patch = (p: Partial<BitBuddyConfig>) => ({ patch: p });
+    if (t.id === 'btnToggleBitSpitter') return { power: !r.bitBuddyEngaged };
+    if (d.bsLvl !== undefined) return patch({ level: d.bsLvl === 'off' ? null : (+d.bsLvl as 0 | -12 | -20) });
+    if (d.bsTone !== undefined) return patch({ tone: +d.bsTone as 1000 | 400 });
     if (d.bsRate !== undefined) {
-      return d.bsRate === 'ext' ? r.setBitBuddyConfig({ ext: true }) : r.setBitBuddyConfig({ ext: false, sampleRate: +d.bsRate as 48000 | 44100 | 32000 });
+      return patch(d.bsRate === 'ext' ? { ext: true } : { ext: false, sampleRate: +d.bsRate as 48000 | 44100 | 32000 });
     }
-    if (d.bsChb === 'cycle') return r.setBitBuddyConfig({ cycle: !b.cycle, bOff: false });
-    if (d.bsChb === 'invert') return r.setBitBuddyConfig({ invert: !b.invert, bOff: false });
-    if (d.bsChb === 'off') return r.setBitBuddyConfig(b.bOff ? { bOff: false } : { bOff: true, cycle: false, invert: false });
-    if (d.bsValid !== undefined) return r.setBitBuddyConfig({ invalid: d.bsValid === 'invalid' });
-    if (d.abbPat !== undefined) return r.setBitBuddyConfig({ pattern: d.abbPat as any });
-    if (d.bsFault !== undefined) return r.setBitBuddyConfig({ fault: d.bsFault as any });
-    if (d.abbPro !== undefined) return r.setBitBuddyConfig({ proMode: d.abbPro === 'pro' });
-    if (d.abbData !== undefined) return r.setBitBuddyConfig({ audioData: d.abbData as any });
+    if (d.bsChb === 'cycle') return patch({ cycle: !b.cycle, bOff: false });
+    if (d.bsChb === 'invert') return patch({ invert: !b.invert, bOff: false });
+    if (d.bsChb === 'off') return patch(b.bOff ? { bOff: false } : { bOff: true, cycle: false, invert: false });
+    if (d.bsValid !== undefined) return patch({ invalid: d.bsValid === 'invalid' });
+    if (d.abbPat !== undefined) return patch({ pattern: d.abbPat as any });
+    if (d.bsFault !== undefined) return patch({ fault: d.bsFault as any });
+    if (d.abbPro !== undefined) return patch({ proMode: d.abbPro === 'pro' });
+    if (d.abbData !== undefined) return patch({ audioData: d.abbData as any });
+    return null;
+  }
+
+  /** What an ABS-1 key is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  apiOf(el: Element): ApiTarget | null {
+    const h = el as HTMLElement;
+    if (h.tagName !== 'BUTTON' || !h.closest('.rc-bs-panel')) return null;
+    const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
+    const extras = !!h.closest('section[title]');
+    const module = extras ? 'ABS-1 Bit Spitter · XTM extras' : 'ABS-1 Audio Bit Spitter';
+    const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (MXL67-4)';
+    if (h.id === 'btnToggleBitSpitter') {
+      return { module, does, control: 'ABS-1 (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',
+        body: on ? { active: false } : payload(b, r.extRefLocked), read: '/api/bitbuddy → active' };
+    }
+    const attr = Object.keys(LIT).find((a) => h.hasAttribute(`data-${a}`));
+    const g = attr ? [...PANEL, ...EXTRAS].find((x) => x.attr === attr) : undefined;
+    if (!attr || !g) return null;
+    const value = g.opts.filter(([v]) => LIT[attr](v, b)).map(([, l]) => l).join(' + ') || '—';
+    const range = g.opts.map(([, l]) => l).join(' | ');
+    const read = `/api/bitbuddy → config.${FIELD[attr].split(',')[0]}`;
+    // the file source with no file (or the file already playing) asks for one: the page decodes it, the TAP loops it
+    if (attr === 'abb-pat' && h.dataset.abbPat === 'file' && (!this.hasFile || b.pattern === 'file')) {
+      return { module, does, control: g.title, value: b.fileName ?? value, range: 'a WAV or MP3, decoded here, sent as 16-bit stereo PCM', method: 'POST', path: '/api/bitbuddy/file',
+        body: { name: '<file name>', rate: 48000, pcm_b64: '<16-bit stereo PCM, base64>' }, read };
+    }
+    const c = this.change(h);
+    if (!c || !('patch' in c)) return null;
+    const body = { ...payload({ ...b, ...c.patch }, r.extRefLocked), restart: true };
+    // off: the page keeps it; the body is what POST /api/bitbuddy sends when ABS-1 goes on (posting it switches it on)
+    if (!on) {
+      return { module, does, control: g.title, value, range, method: 'LOCAL',
+        path: 'kept in the page while ABS-1 is off; ABS-1 on sends it: POST /api/bitbuddy', body, read };
+    }
+    return { module, does, control: g.title, value, range, method: 'POST', path: '/api/bitbuddy', body, read };
   }
 
   paint(root: HTMLElement): void {
     const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
     const mark = (attr: string, lit: (v: string) => boolean) =>
       root.querySelectorAll(`.rc-bs-panel [data-${attr}]`).forEach((el) => el.classList.toggle('active', lit(el.getAttribute(`data-${attr}`)!)));
-    mark('bs-lvl', (v) => (v === 'off' ? b.level === null : +v === b.level));
-    mark('bs-tone', (v) => +v === b.tone);
-    mark('bs-rate', (v) => (v === 'ext' ? b.ext : !b.ext && +v === b.sampleRate));
-    mark('bs-chb', (v) => (v === 'cycle' ? b.cycle : v === 'invert' ? b.invert : b.bOff));
-    mark('bs-valid', (v) => (v === 'invalid') === b.invalid);
-    mark('abb-pat', (v) => v === b.pattern);
-    mark('bs-fault', (v) => v === (b.fault ?? 'clean'));
-    mark('abb-pro', (v) => (v === 'pro') === b.proMode);
-    mark('abb-data', (v) => v === b.audioData);
+    Object.entries(LIT).forEach(([attr, lit]) => mark(attr, (v) => lit(v, b)));
 
     const pwr = root.querySelector('#btnToggleBitSpitter');
     if (pwr) pwr.classList.toggle('active', on);

@@ -11,6 +11,7 @@
  */
 
 import { quads, type QuadGroup } from './quads';
+import type { ApiTarget } from '../../../src/app/api-hover';
 
 const TAP = 'http://localhost:8467';
 
@@ -70,6 +71,16 @@ export class BitSpitterBatchPanel {
     };
     this.timer = window.setInterval(tick, 2000);
     tick();
+  }
+
+  /** The BATCH key on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  apiOf(el: Element): ApiTarget | null {
+    const h = el as HTMLElement;
+    if (!h.dataset.batchPower || !h.closest('.rc-batch-mod')) return null;
+    const on = this.st.active && this.st.running, live = this.st.flows.filter((f) => f.running).length;
+    return { module: 'ABS-1 Bit Spitter BATCH', does: 'Odd AES67 flows across the multicast blocks, 1 to 16 channels, 44.1 to 96 kHz, each announced on SAP',
+      control: 'BATCH', value: on ? `on, ${live} of ${this.st.flows.length} flows on the wire` : 'off', range: 'active: true | false · quality: good | bad | ugly (all flows)',
+      method: 'POST', path: '/api/batch', body: { active: !on }, read: '/api/batch → active, running, flows[].running' };
   }
 
   private async call(body?: unknown): Promise<void> {

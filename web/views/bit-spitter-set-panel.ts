@@ -16,6 +16,7 @@
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
+import type { ApiTarget } from '../../../src/app/api-hover';
 
 const TAP = 'http://localhost:8467';
 export const SPITTER_SIZES = [1, 2, 4, 8, 16] as const;
@@ -144,6 +145,42 @@ export class BitSpitterSetPanel {
     };
     this.timer = window.setInterval(tick, 2000);
     tick();
+  }
+
+  /** What a SET key is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  apiOf(el: Element): ApiTarget | null {
+    const h = el as HTMLElement;
+    if (h.tagName !== 'BUTTON' || !h.closest('.rc-bsset-panel')) return null;
+    const d = h.dataset, n = this.sel, id = flowId(n), f = this.flows.get(n)!, tx = this.txs.get(n)!;
+    const does = `The Bit Spitter's own ${n}-channel flow (${id}) and its AES67 transmitter; the Audio Tap plays it`;
+    const module = `ABS-1 Bit Spitter SET · ${n} ch`;
+    const txRead = `/api/aes67 → transmitters[flow_id = ${id}]`;
+    if (d.bssetSize) {
+      const k = +d.bssetSize;
+      return { module, does, control: `${k} ch`, value: `${n} ch shown`, range: SPITTER_SIZES.map((x) => `${x} ch`).join(' | '), method: 'LOCAL',
+        path: `the flow this set shows (${flowId(k)}); each is its own /api/bitspitter/${k}`, read: '/api/bitspitters → spitters[].channel_count' };
+    }
+    if (d.bssetAct === 'active') {
+      return { module, does, control: 'ACTIVE', value: f.active ? 'playing' : 'off', range: 'true | false', method: 'POST', path: `/api/bitspitter/${n}`,
+        body: { active: !f.active }, read: `/api/bitspitter/${n} → active` };
+    }
+    if (d.bssetAct === 'tx') {
+      return { module, does, control: 'TX', value: tx.running ? `on air${tx.multicast_ip ? `, ${tx.multicast_ip}` : ''}` : 'off', range: 'true | false (TX on also makes the flow active)',
+        method: 'POST', path: '/api/aes67', body: { flow_id: id, enabled: !tx.running }, read: `${txRead}.running` };
+    }
+    if (d.bssetQ) {
+      return { module, does, control: 'NETWORK', value: tx.quality, range: QUALITIES.map(([v]) => v).join(' | '), method: 'POST', path: '/api/aes67',
+        body: { flow_id: id, quality: d.bssetQ }, read: `${txRead}.quality` };
+    }
+    if (d.bssetPair === undefined || !d.bssetKey || d.bssetVal === undefined) return null;
+    const key = d.bssetKey as keyof Spitter8Pair, i = +d.bssetPair, p = f.pairs[i];
+    const col = COLS.find((c) => c.key === key);
+    if (!col) return null;
+    const pairs: (Record<string, unknown> | null)[] = Array.from({ length: pairsFor(n) }, () => null);
+    pairs[i] = { [key]: wire(key, d.bssetVal) };
+    return { module: `ABS-1 Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
+      value: (p && col.opts.find(([v]) => lit(key, v, p))?.[1]) ?? '—', range: col.opts.map(([, l]) => l).join(' | '),
+      method: 'POST', path: `/api/bitspitter/${n}`, body: { pairs }, read: `/api/bitspitter/${n} → pairs[${i}].${key}` };
   }
 
   private render(root: HTMLElement): void {

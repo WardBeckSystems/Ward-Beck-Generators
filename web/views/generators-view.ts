@@ -15,6 +15,8 @@ import { BitSetPanel } from './bit-set-panel';
 import { BitSpitterSetPanel } from './bit-spitter-set-panel';
 import { BitSpitterBatchPanel } from './bit-spitter-batch-panel';
 import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
+import type { Pod33Config } from '../sources/pod33-generator';
+import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -96,6 +98,84 @@ export class GeneratorsView {
     this.meters = meters;
     this.cbcRoot = container;
     this.podRoot = container;
+    // the module sells itself: one resolver for the tab, each panel answers for its own keys
+    registerApiHover((el) => this.apiOf(el));
+  }
+
+  /** What a generator control is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  private apiOf(el: Element): ApiTarget | null {
+    return this.podApi(el) ?? this.cbcApi(el) ?? this.bitSet.apiOf(el) ?? this.bitSet8.apiOf(el) ?? this.batch.apiOf(el) ?? this.arp.apiOf(el);
+  }
+
+  /** A POD-33 REF key: the TAP plays one output at a time (POST /api/test_tone, as the Web Router's toneBody builds it). */
+  private podApi(el: Element): ApiTarget | null {
+    const h = el as HTMLElement, d = h.dataset;
+    if (h.tagName !== 'BUTTON' || (d.podOut === undefined && d.podPower === undefined) || !this.podRoot.contains(h)) return null;
+    const r = this.router, n = +(d.podPower ?? d.podOut!), on = this.refOn(n);
+    const o: Pod33Config = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
+    const tone = (c: Pod33Config, restart: boolean) => ({ freq: c.freq, freq_r: c.freqR ?? null, level_db: c.levelDb, channel: c.channelMode,
+      beep_hz: c.beep ?? 0, beep_left: !!c.beepLeft, pps: c.pps ?? 0, restart });
+    const module = `POD-33 Reference Tone · REF ${n + 1}`;
+    const does = 'Four reference tones to line up to the loudness standards; one plays at a time, on the Audio Tap (wbs-flow-ref-tone)';
+    if (d.podPower !== undefined) {
+      return { module, does, control: `REF ${n + 1}`, value: on ? 'playing' : 'off', range: 'on | off (restart: true plays it, false stops)', method: 'POST', path: '/api/test_tone',
+        body: tone(o, !on), read: '/api/test_tone → active' };
+    }
+    let control: string, value: string, range: string, field: string, patch: Partial<Pod33Config>;
+    if (d.podFreq !== undefined) {
+      const [fl, fr] = d.podFreq.split('/').map(Number);
+      [control, field, patch] = ['FREQUENCY', 'freq, freq_r', { freq: fl, freqR: fr ?? null }];
+      value = !o.freq ? 'silence' : o.freqR ? `${o.freq} / ${o.freqR} Hz` : `${o.freq} Hz`;
+      range = '100 | 400 | 1000 Hz · splits L/R 100/400, 1000/4000, 10000/20000 · 0 = silence';
+    } else if (d.podLvl !== undefined) {
+      [control, field, patch] = ['LEVEL', 'level_db', { levelDb: +d.podLvl }];
+      value = o.levelDb <= -100 ? 'off' : `${o.levelDb} dBFS`;
+      range = '0 | -12 | -14 | -18 | -20 | -24 | -40 dBFS · -100 = off';
+    } else if (d.podCh !== undefined) {
+      [control, field, patch] = ['CHANNEL', 'channel', { channelMode: d.podCh as Pod33Config['channelMode'] }];
+      [value, range] = [o.channelMode, 'stereo | left | right | invert (right 180°)'];
+    } else if (d.podBeep !== undefined) {
+      [control, field, patch] = ['BEEP', 'beep_hz', { beep: +d.podBeep, pps: 0 }];
+      [value, range] = [o.beep ? `${o.beep} a second` : 'steady', '0 (steady) | 1 | 2 | 3 | 4 beeps a second'];
+    } else if (d.podPps !== undefined) {
+      [control, field, patch] = ['PPS', 'pps', { pps: o.pps === +d.podPps ? 0 : +d.podPps, beep: 0 }];
+      [value, range] = [o.pps ? `${o.pps} PPS` : 'off', '0 | 1 | 2 | 10 pulses a second (10 ms of 400 Hz on the UTC second)'];
+    } else if (d.podBeepl !== undefined) {
+      [control, field, patch] = ['L ONLY', 'beep_left', { beepLeft: !o.beepLeft }];
+      [value, range] = [o.beepLeft ? 'left beeps' : 'both', 'true | false'];
+    } else return null;
+    const body = tone({ ...o, ...patch }, true);
+    const read = `/api/test_tone → ${field}`;
+    // a REF not playing: the page keeps it; the body is what POST /api/test_tone sends when it plays (posting it plays it)
+    return on ? { module, does, control, value, range, method: 'POST', path: '/api/test_tone', body, read }
+      : { module, does, control, value, range, method: 'LOCAL', path: `kept in the page for REF ${n + 1}; REF ${n + 1} on sends it: POST /api/test_tone`, body, read };
+  }
+
+  /** The CBC / Radio-Canada MXL test tools (/api/cbc/*). */
+  private cbcApi(el: Element): ApiTarget | null {
+    const h = el as HTMLElement;
+    const ours = h.id === 'btnCbcPipeline' || h.hasAttribute('data-cbc-svc') || h.hasAttribute('data-cbc-lvl') || h.id === 'rcCbcVideoSelect' || h.id === 'rcCbcAudioSelect';
+    if (!ours || !this.cbcRoot.contains(h)) return null;
+    const st = this.cbc;
+    const module = 'CBC / Radio-Canada MXL Test Tools';
+    const does = 'The CBC test generator, file player, WebRTC and MXL Info containers, reached through the Audio Tap';
+    if (h.id === 'btnCbcPipeline') {
+      return { module, does, control: 'PIPELINE', value: st.running ? 'running' : st.online ? 'stopped' : 'generator not reachable', range: 'start | stop',
+        method: 'POST', path: `/api/cbc/pipeline/${st.running ? 'stop' : 'start'}`, body: {}, read: '/api/cbc/status → running' };
+    }
+    if (h.dataset.cbcLvl !== undefined) {
+      return { module, does, control: 'AUDIO LEVEL', value: typeof st.level_db === 'number' ? `${st.level_db} dBFS` : '—', range: 'dBFS',
+        method: 'POST', path: '/api/cbc/audio_level', body: { level_db: parseFloat(h.dataset.cbcLvl) }, read: '/api/cbc/status → level_db' };
+    }
+    if (h.tagName === 'SELECT') {
+      const target = h.id === 'rcCbcVideoSelect' ? 'video' : 'audio';
+      return { module, does, control: `${target.toUpperCase()} PATTERN`, value: (target === 'video' ? st.video_pattern : st.audio_pattern) ?? '—',
+        range: st.patterns?.[target]?.join(' | '), method: 'POST', path: '/api/cbc/pattern',
+        body: { target, pattern: (h as HTMLSelectElement).value || '<name from status.patterns>' }, read: `/api/cbc/status → ${target}_pattern` };
+    }
+    const k = h.dataset.cbcSvc!, svc = st.services?.[k];
+    return { module, does, control: svc?.label ?? k, value: svc?.up ? 'up' : 'down', range: 'up | down (click opens it)', method: 'GET', path: '/api/cbc/status',
+      read: `/api/cbc/status → services.${k}.up` };
   }
 
   /** Every spitter's meter ([data-bs-flow] on top of its module): bars from the host, redrawn every frame

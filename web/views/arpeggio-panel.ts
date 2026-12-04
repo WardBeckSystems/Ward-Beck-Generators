@@ -16,6 +16,8 @@
  * /api/arpeggio and /api/aes67. With the TAP off it only says so.
  */
 
+import type { ApiTarget } from '../../../src/app/api-hover';
+
 const TAP = 'http://localhost:8467';
 const TX_ID = 'wbs-flow-bit-spitter-arp';
 const STEPS = 64;
@@ -248,6 +250,55 @@ export class ArpeggioPanel {
       case 'generate': return void this.post({ generate: null });
       case 'clear': return void this.post({ clear: true });
     }
+  }
+
+  /** What an arpeggio control is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
+  apiOf(el: Element): ApiTarget | null {
+    const h = el as HTMLElement;
+    if ((h.tagName !== 'BUTTON' && !h.matches('canvas.rc-arp-roll')) || !this.boundTo?.contains(h) || !h.closest('.rc-arp-panel')) return null;
+    const s = this.song, d = h.dataset, tr = s?.tracks[this.sel];
+    const module = 'ABS-1 Bit Spitter Arpeggio';
+    const does = `An 8-channel song on its own flow (${TX_ID}) and AES67 transmitter (.22); the Audio Tap plays it`;
+    const post = (control: string, value: string, range: string, body: Record<string, unknown>, read: string): ApiTarget =>
+      ({ module, does, control, value, range, method: 'POST', path: '/api/arpeggio', body, read: `/api/arpeggio → ${read}` });
+    const ch = `CH ${this.sel + 1}`;
+    const off = (v: number | null | undefined) => (v === null ? 'OFF' : v === undefined ? '—' : String(v));
+    if (h.matches('canvas.rc-arp-roll')) {
+      const drum = this.lanes().length > 0;
+      return post(`ROLL (${ch})`, `${tr?.notes.length ?? 0} notes`, drum ? 'step 0 … 63: a hit on or off' : 'step 0 … 63 · pitch 0 … 47 (from base_midi) · len in sixteenths: a note on or off',
+        { toggle: drum ? { track: this.sel, step: 0 } : { track: this.sel, step: 0, pitch: 24, len: this.len } }, `tracks[${this.sel}].notes`);
+    }
+    if (d.arpLen) {
+      return { module, does, control: 'NOTE', value: LENS.find(([v]) => v === this.len)?.[1] ?? String(this.len), range: LENS.map(([, l]) => l).join(' | '),
+        method: 'LOCAL', path: 'the length a click on the roll writes: toggle.len in POST /api/arpeggio' };
+    }
+    if (d.arpTrack) {
+      return { module, does, control: `TRACK ${+d.arpTrack + 1}`, value: s?.tracks[+d.arpTrack]?.name ?? '—', range: 'CH 1 … 8',
+        method: 'LOCAL', path: 'picks the track the CH module and the roll edit', read: `/api/arpeggio → tracks[${d.arpTrack}]` };
+    }
+    if (d.arpWave) return post(`${ch} VOICE`, tr?.wave ?? '—', [...TONES, ...DRUMS].map(([w]) => w).join(' | '), { tracks: this.only({ wave: d.arpWave }) }, `tracks[${this.sel}].wave`);
+    if (d.arpLevel !== undefined) {
+      return post(`${ch} LEVEL`, `${off(tr?.level_db)} dBFS`, LEVELS.map(([, l]) => l).join(' | ') + ' dBFS (OFF: null)',
+        { tracks: this.only({ level_db: d.arpLevel === 'off' ? null : +d.arpLevel }) }, `tracks[${this.sel}].level_db`);
+    }
+    if (d.arpTune) {
+      const k = DRUM_KEYS[tr?.wave ?? '']?.tune;
+      return post(`${ch} TUNE`, `${tr?.tune_hz ?? '—'} Hz`, k ? `${k[0][0]} … ${k[k.length - 1][0]} Hz` : 'drums only', { tracks: this.only({ tune_hz: +d.arpTune }) }, `tracks[${this.sel}].tune_hz`);
+    }
+    if (d.arpDecay) {
+      return post(`${ch} DECAY`, `${tr?.decay_ms ?? '—'} ms`, '10 … 2000 ms (to fall 60 dB)', { tracks: this.only({ decay_ms: +d.arpDecay }) }, `tracks[${this.sel}].decay_ms`);
+    }
+    const bpm = s?.bpm ?? 120;
+    switch (d.arp) {
+      case 'play': return post('PLAY', s?.active ? 'playing' : 'stopped', 'true | false', { active: !s?.active }, 'active');
+      case 'tx': return { module, does, control: 'TX', value: this.tx ? 'on air' : 'off', range: 'true | false (TX on also plays the song)',
+        method: 'POST', path: '/api/aes67', body: { flow_id: TX_ID, enabled: !this.tx }, read: `/api/aes67 → transmitters[flow_id = ${TX_ID}].running` };
+      case 'slower': return post('TEMPO −', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.max(40, bpm - 4) }, 'bpm');
+      case 'faster': return post('TEMPO +', `${Math.round(bpm)} BPM`, '40 … 240 BPM, 4 a press', { bpm: Math.min(240, bpm + 4) }, 'bpm');
+      case 'generate': return post('NEW', s ? `seed ${s.seed}` : '—', 'null: a new song; a number: that seed\'s song', { generate: null }, 'seed');
+      case 'clear': return post('CLEAR', s ? `${s.tracks.reduce((n, t) => n + t.notes.length, 0)} notes` : '—', 'every track empty', { clear: true }, 'tracks[].notes');
+    }
+    return null;
   }
 
   /** A tracks list changing only the selected track. */
