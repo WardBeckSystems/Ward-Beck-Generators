@@ -18,11 +18,13 @@ import type { GeneratorRouter } from '../host';
 import { setSpitterFile, type BitBuddyConfig } from '../sources/pod33-generator';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
+import { paintStep, stepHtml, stepScreenClick, type StepOpt } from './dot-step';
+import { FAULTS, SOURCES } from './bit-spitter-set-panel';
 
 /** Longest file kept (seconds at 48 kHz). */
 const MAX_FILE_S = 120;
 
-type Opt = readonly [string, string, string?];
+type Opt = StepOpt;
 interface Group { title: string; attr: string; opts: readonly Opt[] }
 
 /** The ABS-1 front panel, left to right. */
@@ -35,8 +37,8 @@ const PANEL: Group[] = [
 ];
 /** XTM extras: not on the real unit. */
 const EXTRAS: Group[] = [
-  { title: 'SOURCE', attr: 'abb-pat', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz every 10 s'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walking 1s'], ['prbs', 'PRBS-15'], ['minmax', 'Min/Max'], ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)']] },
-  { title: 'LINE FAULT', attr: 'bs-fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'Bad EQ', 'Long cable, no equaliser: dull, and the eye closes now and then'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Dropouts', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'Unlocked clocks: a frame repeated now and then'], ['biphase', 'Bi-phase', 'Coding errors: crackle bursts'], ['noclock', 'No clock', 'No clock on the line: silence']] },
+  { title: 'SOURCE', attr: 'abb-pat', opts: [...SOURCES, ['file', 'WAV / MP3…', 'Loop an audio file (click again to load another)', ['WAV/MP3', 'FILE']]] },
+  { title: 'LINE FAULT', attr: 'bs-fault', opts: FAULTS },
   { title: 'CHANNEL STATUS', attr: 'abb-pro', opts: [['pro', 'Professional'], ['cons', 'Consumer']] },
   { title: 'DATA', attr: 'abb-data', opts: [['audio', 'Audio'], ['data', 'Non-audio']] },
 ];
@@ -70,6 +72,9 @@ const groupHtml = (g: Group) => strip(g.title, g.opts
   .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-${g.attr}="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''));
 /** The group titled `title` of `list`, as a quadrant entry. */
 const q = (list: Group[], title: string): QuadGroup => ({ html: groupHtml(list.find((x) => x.title === title)!) });
+/** SOURCE and LINE FAULT as rings: a red screen, BACK and NEXT (dot-step.ts). */
+const STEPS = ['abb-pat', 'bs-fault'];
+const ring = (title: string): QuadGroup => { const g = EXTRAS.find((x) => x.title === title)!; return { html: stepHtml(g.title, g.attr) }; };
 
 export class BitSetPanel {
   private boundTo?: HTMLElement;
@@ -111,7 +116,7 @@ export class BitSetPanel {
         </section>
         <section class="wbs-mod" title="XTM extras: not on the real unit">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
-          ${quads([[q(EXTRAS, 'SOURCE')], [q(EXTRAS, 'LINE FAULT')], [q(EXTRAS, 'CHANNEL STATUS')], [q(EXTRAS, 'DATA')]])}
+          ${quads([[ring('SOURCE')], [ring('LINE FAULT')], [q(EXTRAS, 'CHANNEL STATUS')], [q(EXTRAS, 'DATA')]])}
         </section>
         <input type="file" id="bsFile" accept="audio/*,.wav,.mp3" hidden>
       </div>`;
@@ -127,6 +132,8 @@ export class BitSetPanel {
       if (f) void this.loadFile(f, root);
     });
     root.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('.rc-bs-panel')
+        && stepScreenClick(e, (grp) => EXTRAS.find((x) => x.attr === grp.dataset.step)?.opts, (grp, v) => ({ [grp.dataset.step!]: v }))) return;
       const t = (e.target as Element).closest('button');
       if (!t || !t.closest('.rc-bs-panel')) return;
       // The file source: pick a file when none is loaded, or to change it
@@ -204,6 +211,12 @@ export class BitSetPanel {
       root.querySelectorAll(`.rc-bs-panel [data-${attr}]`).forEach((el) => el.classList.toggle('active', lit(el.getAttribute(`data-${attr}`)!)));
     Object.entries(LIT).forEach(([attr, lit]) => mark(attr, (v) => lit(v, b)));
 
+    // the rings: the screen says the state, BACK and NEXT point either side of it
+    const cur: Record<string, string> = { 'abb-pat': b.pattern, 'bs-fault': b.fault ?? 'clean' };
+    root.querySelectorAll<HTMLElement>('.rc-bs-panel .dm-step[data-step]').forEach((grp) => {
+      const a = grp.dataset.step!, g = EXTRAS.find((x) => x.attr === a);
+      if (g && STEPS.includes(a)) paintStep(grp, g.opts, cur[a]!, (v) => ({ [a]: v }));
+    });
     const pwr = root.querySelector('#btnToggleBitSpitter');
     if (pwr) pwr.classList.toggle('active', on);
     // One line: what is on the AES output (or why nothing is)

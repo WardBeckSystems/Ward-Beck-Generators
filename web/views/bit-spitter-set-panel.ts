@@ -16,6 +16,7 @@
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
+import { paintStep, stepHtml, stepScreenClick, type StepOpt } from './dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
 
 const TAP = 'http://localhost:8467';
@@ -32,15 +33,28 @@ const pairName = (n: number, i: number): string => (n === 1 ? 'AES 1 A' : `AES $
 interface Flow { active: boolean; pairs: Spitter8Pair[] }
 interface Tx { running: boolean; quality: Quality; multicast_ip?: string; impairments?: Record<string, number>; error?: string | null }
 
-type Opt = readonly [string, string, string?];
-interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[] }
+type Opt = StepOpt;
+interface Col { title: string; key: keyof Spitter8Pair; opts: readonly Opt[]; step?: boolean }
+
+/** The SOURCE and LINE FAULT rings (dot-step.ts): two rows on the screen, what it is and what kind. */
+export const SOURCES: readonly StepOpt[] = [
+  ['sweep', 'Sweep', '20 Hz → 20 kHz', ['SWEEP', '20-20K']], ['tone', 'Tone', undefined, ['TONE', 'SINE']],
+  ['pink', 'Pink', undefined, ['PINK', 'NOISE']], ['white', 'White', undefined, ['WHITE', 'NOISE']], ['brown', 'Brown', undefined, ['BROWN', 'NOISE']],
+  ['walk1s', 'Walking 1s', undefined, ['WALKING', '1S']], ['prbs', 'PRBS-15', undefined, ['PRBS-15', 'PATTERN']], ['minmax', 'Min/Max', undefined, ['MIN/MAX', 'PATTERN']],
+];
+export const FAULTS: readonly StepOpt[] = [
+  ['clean', 'Clean', undefined, ['CLEAN', 'LINE']], ['noise', 'Noise', 'Hiss on the line and the odd bit error', ['NOISE', 'HISS']],
+  ['badeq', 'Bad EQ', 'Long cable, no equaliser', ['BAD EQ', 'CABLE']], ['jitter', 'Jitter', 'A wandering clock', ['JITTER', 'CLOCK']],
+  ['drop', 'Dropouts', 'The receiver loses lock and mutes', ['DROPOUTS', 'MUTES']], ['slip', 'Slips', 'A frame repeated now and then', ['SLIPS', 'FRAMES']],
+  ['biphase', 'Bi-phase', 'Coding errors: crackle bursts', ['BI-PHASE', 'ERRORS']], ['noclock', 'No clock', 'Silence', ['NO CLOCK', 'SILENCE']],
+];
 
 const COLS: Col[] = [
-  { title: 'SOURCE', key: 'pattern', opts: [['sweep', 'Sweep', '20 Hz → 20 kHz'], ['tone', 'Tone'], ['pink', 'Pink'], ['white', 'White'], ['brown', 'Brown'], ['walk1s', 'Walking 1s'], ['prbs', 'PRBS-15'], ['minmax', 'Min/Max']] },
+  { title: 'SOURCE', key: 'pattern', step: true, opts: SOURCES },
   { title: 'LEVEL dBFS', key: 'level_db', opts: [['0', '0'], ['-12', '-12'], ['-20', '-20'], ['off', 'Off']] },
   { title: 'TONE', key: 'tone_hz', opts: [['1000', '1 kHz'], ['400', '400 Hz']] },
   { title: 'CHANNEL B', key: 'ch_b', opts: [['same', 'Same as A'], ['cycle', 'Cycle', 'Channel B on / off every half second'], ['invert', 'Ø 180°', 'Channel B out of phase'], ['off', 'Muted', 'Channel B muted']] },
-  { title: 'LINE FAULT', key: 'fault', opts: [['clean', 'Clean'], ['noise', 'Noise', 'Hiss on the line and the odd bit error'], ['badeq', 'Bad EQ', 'Long cable, no equaliser'], ['jitter', 'Jitter', 'A wandering clock'], ['drop', 'Dropouts', 'The receiver loses lock and mutes'], ['slip', 'Slips', 'A frame repeated now and then'], ['biphase', 'Bi-phase', 'Coding errors: crackle bursts'], ['noclock', 'No clock', 'Silence']] },
+  { title: 'LINE FAULT', key: 'fault', step: true, opts: FAULTS },
 ];
 /** A 1-channel flow has no channel B. */
 const colsFor = (n: number): Col[] => (n === 1 ? COLS.filter((c) => c.key !== 'ch_b') : COLS);
@@ -51,6 +65,12 @@ const wire = (key: keyof Spitter8Pair, v: string): unknown =>
 /** Does a pair's setting light this button? */
 const lit = (key: keyof Spitter8Pair, v: string, p: Spitter8Pair): boolean =>
   key === 'level_db' ? (v === 'off' ? p.level_db === null : p.level_db === +v) : key === 'tone_hz' ? p.tone_hz === +v : p[key] === v;
+
+/** A ring key's data attributes: pair `i`, field `key` (the group's data-step "i:key"), to the state `v`. */
+const stepAttrs = (step: string, v: string): Record<string, string> => {
+  const [i, key] = step.split(':');
+  return { 'bsset-pair': i!, 'bsset-key': key!, 'bsset-val': v };
+};
 
 const IMPAIR_LABELS: [string, string][] = [['lost', 'lost'], ['late', 'late'], ['reordered', 'out of order'], ['doubled', 'doubled'], ['bad_timestamp', 'bad stamp'], ['damaged', 'damaged']];
 
@@ -89,7 +109,7 @@ export class BitSpitterSetPanel {
     const n = this.sel, cols = colsFor(n);
     return Array.from({ length: pairsFor(n) }, (_, i) => {
       const g = (key: keyof Spitter8Pair): QuadGroup[] => cols.filter((c) => c.key === key).map((c) => ({
-        html: strip(c.title, c.opts
+        html: c.step ? stepHtml(c.title, `${i}:${c.key}`, `${pairName(n, i)} ${c.title}`) : strip(c.title, c.opts
           .map(([v, l, t]) => `<button type="button" class="wbs-sel" data-bsset-pair="${i}" data-bsset-key="${c.key}" data-bsset-val="${v}" title="${t ?? l}"><span>${l}</span></button>`).join(''), `${pairName(n, i)} ${c.title}`),
       }));
       // SOURCE | LINE FAULT over LEVEL + TONE | CHANNEL B (1 channel, no B: LEVEL | TONE)
@@ -108,6 +128,7 @@ export class BitSpitterSetPanel {
     this.boundTo = root;
     this.render(root);
     root.addEventListener('click', (e) => {
+      if (stepScreenClick(e, (grp) => COLS.find((c) => c.key === grp.dataset.step!.split(':')[1])?.opts, (grp, v) => stepAttrs(grp.dataset.step!, v))) return;
       const t = (e.target as Element).closest('button');
       if (!t || !t.closest('.rc-bsset-panel')) return;
       const d = t.dataset, n = this.sel;
@@ -245,6 +266,12 @@ export class BitSpitterSetPanel {
     panel.querySelectorAll<HTMLElement>('[data-bsset-pair]').forEach((b) => {
       const p = f.pairs[+b.dataset.bssetPair!];
       b.classList.toggle('active', !!p && lit(b.dataset.bssetKey as keyof Spitter8Pair, b.dataset.bssetVal!, p));
+    });
+    // SOURCE and LINE FAULT: the screen says the state, BACK and NEXT point round the ring
+    panel.querySelectorAll<HTMLElement>('.dm-step[data-step]').forEach((grp) => {
+      const [i, key] = grp.dataset.step!.split(':') as [string, keyof Spitter8Pair];
+      const col = COLS.find((c) => c.key === key), p = f.pairs[+i];
+      if (col && p) paintStep(grp, col.opts, String(p[key] ?? ''), (v) => stepAttrs(grp.dataset.step!, v));
     });
     panel.querySelectorAll('[data-bsset-row]').forEach((row) => row.classList.toggle('playing', up && f.active));
     panel.querySelectorAll<HTMLElement>('[data-bsset-q]').forEach((b) => b.classList.toggle('active', b.dataset.bssetQ === tx.quality));
