@@ -163,18 +163,3 @@ body .rc-pod-panel.wbs-rack {
 .bs-meter { display: flex; gap: 2px; justify-content: center; height: 52px; padding: 2px 3px; box-sizing: border-box; margin-bottom: 4px; background: #08090b; border-radius: 2px; }
 .bs-meter-ch { flex: 1 1 0; min-width: 0; max-width: 20px; display: flex; }
 .bs-meter-ch svg { width: 100% !important; height: 100% !important; }
-
-/* A setting as a ring (web/views/dot-step.ts): the red two-row screen says the state, BACK and NEXT step round
-   it; a click on the screen opens the list. The screen is the M411's, the same in every theme. */
-.dm-step { display: flex; flex-direction: column; gap: 4px; }
-.dm-step .dm-step-scr {
-  display: block; width: 100%; max-width: 8em; aspect-ratio: 50 / 16.6; padding: 3px 4px; box-sizing: border-box; cursor: pointer;
-  border-radius: 2px; background: #0a0606; line-height: 0; position: relative;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.55);
-}
-.dm-step .dm-step-scr:hover, .dm-step .dm-step-scr:focus-visible { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
-.dm-step .dm-step-scr svg { display: block; width: 100%; height: 100%; }
-.dm-step .dm-step-scr circle { r: 0.5px; } /* fat dots: a small screen still reads */
-.dm-step .dm-step-scr circle[fill="#ff3b2f"] { filter: drop-shadow(0 0 0.4px #ff3b2f); }
-.dm-step .dm-step-scr .dm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.dm-step .dm-step-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-width: 8em; }

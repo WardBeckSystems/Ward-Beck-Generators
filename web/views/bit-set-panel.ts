@@ -18,7 +18,7 @@ import type { GeneratorRouter } from '../host';
 import { setSpitterFile, type BitBuddyConfig } from '../sources/pod33-generator';
 import type { ApiTarget } from '../../../src/app/api-hover';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
-import { paintStep, stepHtml, stepScreenClick, type StepOpt } from './dot-step';
+import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import { FAULTS, SOURCES } from './bit-spitter-set-panel';
 
 /** Longest file kept (seconds at 48 kHz). */

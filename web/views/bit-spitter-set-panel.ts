@@ -16,7 +16,7 @@
 import { DEFAULT_SPITTER8_PAIR } from '../sources/spitter8-synth';
 import type { Spitter8Pair } from '../sources/spitter8-synth';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
-import { paintStep, stepHtml, stepScreenClick, type StepOpt } from './dot-step';
+import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
 
 const TAP = 'http://localhost:8467';
