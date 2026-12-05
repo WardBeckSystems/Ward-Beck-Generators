@@ -18,7 +18,7 @@ import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
-import { renderDotMatrix } from '../../../src/views/xtm/lib/dot-matrix';
+import { renderDotMatrix, dotPaths } from '../../../src/views/xtm/lib/dot-matrix';
 import { DM_GREEN, DM_GREEN_OFF, DM_RED, DM_RED_OFF } from '../../../src/views/xtm/lib/dot-name';
 
 const DAEMON = 'http://localhost:8467';
@@ -59,11 +59,14 @@ const dcyc = (hz: number) => Math.max(1, Math.min(5, Math.round(1 + Math.log2(hz
 /** One screen: `lit` dot art (rolling: drawn twice so a scroll of ART dots loops) then the label. */
 function podScreen(lit: Lit, label: string, roll: boolean, extra = ''): string {
   const one = (on: string, off: string, cls: string) => {
-    let grid = '', run = '';
+    // one path per colour (dotPaths), not a circle a dot
+    let grid = '', lit1 = '';
     for (let x = 0; x < ART; x++) for (let y = 0; y < 7; y++) {
-      grid += `<circle cx="${x}" cy="${y}" r="0.38" fill="${off}"/>`;
-      if (lit(x, y)) for (const k of roll ? [0, ART] : [0]) run += `<circle cx="${x + k}" cy="${y}" r="0.38" fill="${on}"/>`;
+      grid += `M${x} ${y}h0`;
+      if (lit(x, y)) for (const k of roll ? [0, ART] : [0]) lit1 += `M${x + k} ${y}h0`;
     }
+    grid = dotPaths({ [off]: grid }, 0.38);
+    const run = lit1 ? dotPaths({ [on]: lit1 }, 0.38) : '';
     const tw = LBL * DPITCH - 1.2, w = ART + 0.6 + tw;
     const txt = label.length > LBL
       ? `<svg x="${ART + 0.6}" y="-0.5" width="${tw}" height="7" viewBox="-0.5 -0.5 ${(label.length * DPITCH - 1.2).toFixed(1)} 7" preserveAspectRatio="none" overflow="visible">${renderDotMatrix(label, 0, 0, 1, on, off)}</svg>`
@@ -87,8 +90,8 @@ const levelScreen = (db: number, label: string) => {
   let cols = '';
   for (let x = 0; x < n; x++) {
     let dots = '';
-    for (let y = 6 - Math.round((x * 6) / (ART - 1)); y < 7; y++) dots += `<circle cx="${x}" cy="${y}" r="0.38" fill="{ON}"/>`;
-    cols += `<g class="rc-lv-c" style="--i:${x}">${dots}</g>`;
+    for (let y = 6 - Math.round((x * 6) / (ART - 1)); y < 7; y++) dots += `M${x} ${y}h0`;
+    cols += `<g class="rc-lv-c" style="--i:${x}">${dotPaths({ '{ON}': dots }, 0.38)}</g>`;
   }
   return podScreen(() => false, label.split(' ')[0], false, cols);
 };
