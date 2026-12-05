@@ -7,6 +7,8 @@
  * (XTM css/components/wbs-modules.css, .wbs-quads).
  */
 
+import { dotNameSvg } from '../../../src/views/xtm/lib/dot-name';
+
 /** One group's markup (`rows` is kept for callers; the pitch, not the share, sets its height now). */
 export interface QuadGroup { html: string; rows?: number }
 
@@ -17,9 +19,25 @@ export function quads(q: [QuadGroup[], QuadGroup[], QuadGroup[], QuadGroup[]]): 
     .join('')}</div>`;
 }
 
-/** A group of choices: ONE scribble strip (a line per choice) with its column of latching keys. */
+/** What the 5×7 font can draw of a label: capitals, the marks it lacks spelled out (Ø 180° → PHASE 180) */
+const dmText = (l: string) => l.replace(/Ø/g, 'PHASE').replace(/°/g, '').replace(/…/g, '...').replace(/\s+/g, ' ').trim().toUpperCase();
+
+/**
+ * A group of choices: a red dot-matrix screen a line, its latching key beside it the selector (user, 2026-12-05:
+ * "i want to see the list as dot matrix art … and a selector"); the line picked turns green, screen and key
+ * (css/components/wbs-modules.css .wbs-sels-dm). Every screen is `cols` letters (DM_COLS), so the letters are one
+ * size in every group; a longer label is squeezed in (dot-name.ts), and past twice that it scrolls.
+ */
+const DM_COLS = 6;
 export function strip(title: string, lines: string, aria = title, role = 'group'): string {
-  return `<div class="wbs-mod-grp"${title ? ` data-title="${title}"` : ''}><div class="wbs-sels" role="${role}" aria-label="${aria}">${lines}</div></div>`;
+  const label = /(<button\b[^>]*\bclass="wbs-sel\b[^"]*"[^>]*>)<span>([^<]*)<\/span>/g;
+  const cols = DM_COLS;
+  const screens = lines.replace(label, (_, open: string, l: string) => {
+    const t = dmText(l);
+    return `${open}<span class="dm-name" style="--dm-cols:${cols}"><span class="dm-sr">${l}</span>`
+      + dotNameSvg(t, cols, 'red').replace('<svg ', '<svg class="dm-r" ') + dotNameSvg(t, cols, 'green').replace('<svg ', '<svg class="dm-g" ') + '</span>';
+  });
+  return `<div class="wbs-mod-grp"${title ? ` data-title="${title}"` : ''}><div class="wbs-sels wbs-sels-dm" role="${role}" aria-label="${aria}">${screens}</div></div>`;
 }
 
 /** A spitter's meter on top of its module (user, 2026-12-03: "each spitter needs a meter"): a bar per channel
