@@ -18,6 +18,7 @@ import type { Spitter8Pair } from '../sources/spitter8-synth';
 import { quads, spitterMeter, strip, type QuadGroup } from './quads';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../../src/views/xtm/lib/dot-step';
 import type { ApiTarget } from '../../../src/app/api-hover';
+import { shownEvery } from '../../../src/modules/visible-loop';
 
 const TAP = 'http://localhost:8467';
 export const SPITTER_SIZES = [1, 2, 4, 8, 16] as const;
@@ -81,7 +82,7 @@ export class BitSpitterSetPanel {
   private txs = new Map<number, Tx>(SPITTER_SIZES.map((n) => [n, { running: false, quality: 'good' }]));
   /** null = not asked yet, false = the TAP did not answer. */
   private tap: boolean | null = null;
-  private timer = 0;
+  private stopTimer: () => void = () => {};
 
   html(): string {
     return `
@@ -159,13 +160,8 @@ export class BitSpitterSetPanel {
       void this.postFlow(n, { pairs });
     });
     // Keep in step with the TAP (another page may change it) while on screen
-    window.clearInterval(this.timer);
-    const tick = () => {
-      if (!root.isConnected) return window.clearInterval(this.timer);
-      if (root.offsetParent !== null) void this.refresh();
-    };
-    this.timer = window.setInterval(tick, 2000);
-    tick();
+    this.stopTimer();
+    this.stopTimer = shownEvery(root, 2000, () => void this.refresh()); // lazy: only while on screen
   }
 
   /** What a SET key is on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */

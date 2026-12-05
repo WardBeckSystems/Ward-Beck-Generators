@@ -17,6 +17,7 @@ import { BitSpitterBatchPanel } from './bit-spitter-batch-panel';
 import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
+import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -83,7 +84,7 @@ export class GeneratorsView {
   private batch = new BitSpitterBatchPanel();
   private arp = new ArpeggioPanel();
   private cbc: CbcStatus = {};
-  private cbcTimer = 0;
+  private stopCbc: () => void = () => {};
   private cbcBusy = false;
 
   /** Where the CBC panel lives: the host's MXL tab when given, else this view. */
@@ -185,22 +186,27 @@ export class GeneratorsView {
     const root = this.container;
     if (!make) { root.querySelectorAll('.bs-meter').forEach((m) => m.remove()); return; }
     const draws = new Map<HTMLElement, () => void>();
-    const loop = () => {
-      if (!root.isConnected) return;
-      requestAnimationFrame(loop);
-      if (root.offsetParent === null) return;
-      for (const h of draws.keys()) if (!h.isConnected) draws.delete(h);
-      root.querySelectorAll<HTMLElement>('[data-bs-flow]').forEach((h) => {
-        if (draws.has(h)) return;
-        draws.set(h, make(h, h.dataset.bsFlow!));
-      });
+    // the hosts looked for again only when the modules were drawn again (a mutation), not every frame
+    let stale = true;
+    const stretched = new WeakSet<HTMLElement>();
+    new MutationObserver(() => { stale = true; }).observe(root, { childList: true, subtree: true });
+    // lazy: a frame loop only while the spitters are on screen
+    shownFrames(root, () => {
+      if (stale) {
+        stale = false;
+        for (const h of draws.keys()) if (!h.isConnected) draws.delete(h);
+        root.querySelectorAll<HTMLElement>('[data-bs-flow]').forEach((h) => {
+          if (draws.has(h)) return;
+          draws.set(h, make(h, h.dataset.bsFlow!));
+        });
+      }
       draws.forEach((d, h) => {
         d();
-        // the bars fill their slots (the POD-22 draws them at its own aspect)
-        h.querySelectorAll('svg:not([preserveAspectRatio])').forEach((v) => v.setAttribute('preserveAspectRatio', 'none'));
+        // the bars fill their slots (the POD-22 draws them at its own aspect): once, when first drawn
+        if (stretched.has(h)) return;
+        h.querySelectorAll('svg:not([preserveAspectRatio])').forEach((v) => { v.setAttribute('preserveAspectRatio', 'none'); stretched.add(h); });
       });
-    };
-    loop();
+    });
   }
 
   build(): void {
@@ -222,12 +228,7 @@ export class GeneratorsView {
     const vus = [...(this.podRoot.querySelectorAll<HTMLElement>('[data-pod-vu]'))];
     if (this.podMeter && vus.length) {
       const draws = vus.map((h) => this.podMeter!(h, +h.dataset.podVu!));
-      const loop = () => {
-        if (!this.podRoot.isConnected) return;
-        requestAnimationFrame(loop);
-        if (this.podRoot.offsetParent !== null) draws.forEach((d) => d());
-      };
-      loop();
+      shownFrames(this.podRoot, () => draws.forEach((d) => d())); // lazy: only while the POD-33 is on screen
     } else vus.forEach((h) => h.remove());
     // The arpeggio in its own tab, in the same rack styling
     const arpPanel = this.container.querySelector('.rc-arp-panel');
@@ -356,13 +357,8 @@ ${this.arp.html()}
 
   /** Poll /api/cbc/status every 2.5 s while the CBC panel is on screen. */
   private startCbcPolling(): void {
-    window.clearInterval(this.cbcTimer);
-    const tick = () => {
-      if (!this.cbcRoot.isConnected) return window.clearInterval(this.cbcTimer);
-      if (this.cbcRoot.offsetParent !== null) this.pollCbc();
-    };
-    this.cbcTimer = window.setInterval(tick, 2500);
-    tick();
+    this.stopCbc();
+    this.stopCbc = shownEvery(this.cbcRoot, 2500, () => this.pollCbc()); // lazy: only while on screen
   }
 
   private async pollCbc(): Promise<void> {

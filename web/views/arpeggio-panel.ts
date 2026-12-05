@@ -17,6 +17,7 @@
  */
 
 import type { ApiTarget } from '../../../src/app/api-hover';
+import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 
 const TAP = 'http://localhost:8467';
 const TX_ID = 'wbs-flow-bit-spitter-arp';
@@ -73,8 +74,7 @@ export class ArpeggioPanel {
   private tap: boolean | null = null;
   private sel = 0;
   private len = 2;
-  private timer = 0;
-  private raf = 0;
+  private stops: Array<() => void> = [];
   /** The playhead: the TAP's step at a moment, then counted on here. */
   private head = { step: 0, at: 0 };
 
@@ -164,25 +164,21 @@ export class ArpeggioPanel {
     const mh = panel.querySelector<HTMLElement>('.rc-arp-tracks');
     if (mh && this.meters) this.drawMeters = this.meters(mh, TX_ID);
     else panel.querySelectorAll('.rc-arp-vu').forEach((v) => v.remove());
-    window.clearInterval(this.timer);
-    const tick = () => {
-      if (!root.isConnected) return window.clearInterval(this.timer);
-      if (panel.offsetParent !== null) void this.refresh();
-    };
-    this.timer = window.setInterval(tick, 1000);
+    // lazy: polled and drawn only while on screen
+    this.stops.forEach((stop) => stop());
     void this.refresh();
-    const loop = () => {
-      this.raf = requestAnimationFrame(loop);
-      if (panel.offsetParent === null) return;
-      if (this.song?.running) this.draw();
-      if (this.drawMeters) {
-        this.drawMeters();
-        // The bar stretches to its strip (the CSS lays it on its side)
-        panel.querySelectorAll<SVGElement>('.rc-arp-vu svg:not([preserveAspectRatio])').forEach((v) => v.setAttribute('preserveAspectRatio', 'none'));
-      }
-    };
-    cancelAnimationFrame(this.raf);
-    loop();
+    let stretched = false;
+    this.stops = [
+      shownEvery(panel, 1000, () => void this.refresh()),
+      shownFrames(panel, () => {
+        if (this.song?.running) this.draw();
+        if (this.drawMeters) {
+          this.drawMeters();
+          // The bar stretches to its strip (the CSS lays it on its side): once, not each frame
+          if (!stretched) panel.querySelectorAll<SVGElement>('.rc-arp-vu svg:not([preserveAspectRatio])').forEach((v) => { v.setAttribute('preserveAspectRatio', 'none'); stretched = true; });
+        }
+      }),
+    ];
   }
 
   private async call(path: string, body?: unknown): Promise<any> {

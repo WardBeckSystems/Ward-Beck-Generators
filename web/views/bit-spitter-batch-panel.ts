@@ -12,6 +12,7 @@
 
 import { quads, type QuadGroup } from './quads';
 import type { ApiTarget } from '../../../src/app/api-hover';
+import { shownEvery } from '../../../src/modules/visible-loop';
 
 const TAP = 'http://localhost:8467';
 
@@ -41,7 +42,7 @@ export class BitSpitterBatchPanel {
   private drawn = '';
   /** null = not asked yet, false = the TAP did not answer. */
   private tap: boolean | null = null;
-  private timer = 0;
+  private stopTimer: () => void = () => {};
 
   html(): string {
     return `
@@ -63,14 +64,8 @@ export class BitSpitterBatchPanel {
       this.paint(root);
       void this.call({ active: on });
     });
-    window.clearInterval(this.timer);
-    const tick = () => {
-      if (!root.isConnected) return window.clearInterval(this.timer);
-      // on screen (offsetParent is null under a fixed-position bay, so ask for boxes instead)
-      if (root.getClientRects().length > 0) void this.call();
-    };
-    this.timer = window.setInterval(tick, 2000);
-    tick();
+    this.stopTimer();
+    this.stopTimer = shownEvery(root, 2000, () => void this.call()); // lazy: only while on screen
   }
 
   /** The BATCH key on the Audio Tap, for the card a resting pointer opens (XTM src/app/api-hover.ts). */
