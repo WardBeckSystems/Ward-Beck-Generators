@@ -31,8 +31,6 @@
 
 /* POD-33: each option drawn above its legend (generators-view.ts ICO) */
 .rc-pod33-panel .rc-btn-sel { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
-.rc-pod33-panel .rc-pod-ico { display: block; width: 34px; height: 14px; overflow: visible; } /* beats .meter-unit svg (100%) */
-.rc-pod33-panel .rc-btn-sel:not(.active) .rc-pod-ico { opacity: 0.75; }
 
 /* ABS-1 Bit Spitter as a check list (user, 2026-11-30): each group a column of options, the chosen one ticked
    (a green box: if it glows it goes) */
@@ -122,8 +120,11 @@ body .rc-pod-panel.wbs-rack {
 /* wave players: while a REF plays, its lit frequency / channel / beep icons scroll (one icon width a second) */
 .rc-ico-run { overflow: hidden !important; }
 .rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: rc-ico-roll 1s linear infinite; }
-@keyframes rc-ico-roll { from { transform: translateX(0); } to { transform: translateX(-34px); } }
-@media (prefers-reduced-motion: reduce) { .rc-pod-out.playing .wbs-sel.active .rc-ico-roll { animation: none; } }
+@keyframes rc-ico-roll { from { transform: translateX(0); } to { transform: translateX(var(--roll, -34px)); } }
+/* the level meter: its columns light one after another up to the level, again and again (a sweep, not a readout) */
+.rc-pod-out.playing .wbs-sel.active .rc-lv-c { animation: rc-lv 1.6s steps(1) infinite; animation-delay: calc(var(--i) * 70ms); }
+@keyframes rc-lv { 0% { opacity: 0.12; } 12%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rc-pod-out.playing .wbs-sel.active :is(.rc-ico-roll, .rc-lv-c) { animation: none; } }
 /* BEEP: Steady and L only, then 1 2 3 4 as one interlocked gang */
 .rc-pod-out .rc-beep-gang { margin-top: 4px; gap: 0; }
 .rc-pod-out .rc-beep-gang .wbs-key { border-radius: 0; }

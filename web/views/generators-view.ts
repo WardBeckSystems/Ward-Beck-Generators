@@ -18,6 +18,8 @@ import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
+import { renderDotMatrix } from '../../../src/views/xtm/lib/dot-matrix';
+import { DM_GREEN, DM_GREEN_OFF, DM_RED, DM_RED_OFF } from '../../../src/views/xtm/lib/dot-name';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -39,41 +41,63 @@ interface CbcStatus {
   flows?: Record<string, string>;
 }
 
-/* Each POD-33 option drawn as what it does (34 x 14, currentColor): the wave, the level, the
-   channels, the beep. */
-const ICO = (body: string) => `<svg class="rc-pod-ico" viewBox="0 0 34 14" aria-hidden="true">${body}</svg>`;
-/** A moving icon: drawn twice side by side, so while the tone plays it scrolls like a wave player (a seamless loop). */
-const RUN = (body: string) => `<svg class="rc-pod-ico rc-ico-run" viewBox="0 0 34 14" aria-hidden="true"><g class="rc-ico-roll">${body}<g transform="translate(34 0)">${body}</g></g></svg>`;
-/** A sine of `cycles` across the width, centred on `y`, `a` high (negative: upside down). */
-const wave = (cycles: number, y = 7, a = 5) => {
-  const pts = Array.from({ length: 69 }, (_, i) => `${(i / 2).toFixed(1)},${(y - a * Math.sin((i / 68) * cycles * 2 * Math.PI)).toFixed(2)}`);
-  return `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+/* The POD-33's choices on red dot-matrix screens (user, 2026-12-05: "can we make these dot matrix … maybe one that is
+   a level meter … two twos of tones … be creative show movement"): each line is dot art beside a short dot label,
+   red, green when picked. While its REF plays, the picked line moves: waves scroll, the level meter sweeps up to its
+   level. The art is a 7-dot-high window ART dots wide, the label LBL letters (squeezed in when longer). */
+const ART = 10, LBL = 4, DPITCH = 6.2;
+type Lit = (x: number, y: number) => boolean;
+/** A sine across the art (period ART dots × `per`), `cyc` cycles, in rows y0…y1 (flip: upside down). */
+const sineRows = (cyc: number, y0: number, y1: number, flip = false): Lit => {
+  const mid = (y0 + y1) / 2, a = (y1 - y0) / 2;
+  return (x, y) => Math.round(mid - (flip ? -1 : 1) * a * Math.sin((x / ART) * cyc * 2 * Math.PI)) === y;
 };
-const flat = (y = 7) => `<line x1="0" y1="${y}" x2="34" y2="${y}" stroke="currentColor" stroke-width="1.2"/>`;
-/** Cycles drawn for a frequency (log: 100 Hz one cycle … 20 kHz ten). */
-const cyc = (hz: number) => Math.max(1, Math.round(1 + Math.log2(hz / 100) * 1.2));
-const freqIco = (v: string | number) => {
+const flatRow = (row: number): Lit => (_x, y) => y === row;
+const any = (...f: Lit[]): Lit => (x, y) => f.some((g) => g(x, y));
+/** Dots for a cycle count: 100 Hz one cycle across, 20 kHz five (as fine as 10 dots draw). */
+const dcyc = (hz: number) => Math.max(1, Math.min(5, Math.round(1 + Math.log2(hz / 100) * 0.6)));
+/** One screen: `lit` dot art (rolling: drawn twice so a scroll of ART dots loops) then the label. */
+function podScreen(lit: Lit, label: string, roll: boolean, extra = ''): string {
+  const one = (on: string, off: string, cls: string) => {
+    let grid = '', run = '';
+    for (let x = 0; x < ART; x++) for (let y = 0; y < 7; y++) {
+      grid += `<circle cx="${x}" cy="${y}" r="0.38" fill="${off}"/>`;
+      if (lit(x, y)) for (const k of roll ? [0, ART] : [0]) run += `<circle cx="${x + k}" cy="${y}" r="0.38" fill="${on}"/>`;
+    }
+    const tw = LBL * DPITCH - 1.2, w = ART + 0.6 + tw;
+    const txt = label.length > LBL
+      ? `<svg x="${ART + 0.6}" y="-0.5" width="${tw}" height="7" viewBox="-0.5 -0.5 ${(label.length * DPITCH - 1.2).toFixed(1)} 7" preserveAspectRatio="none" overflow="visible">${renderDotMatrix(label, 0, 0, 1, on, off)}</svg>`
+      : renderDotMatrix(label.padStart(LBL), ART + 1.1, 0, 1, on, off);
+    return `<svg class="${cls}" viewBox="-0.8 -0.8 ${(w + 1.6).toFixed(1)} 7.6" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${grid}`
+      + `<svg x="-0.5" y="-0.5" width="${ART}" height="7" viewBox="-0.5 -0.5 ${ART} 7" overflow="hidden"><g class="${roll ? 'rc-ico-roll' : 'rc-dm-art'}" style="--roll:-${ART}px">${extra ? extra.replace(/\{ON\}/g, on).replace(/\{OFF\}/g, off) : run}</g></svg>${txt}</svg>`;
+  };
+  return one(DM_RED, DM_RED_OFF, 'dm-r') + one(DM_GREEN, DM_GREEN_OFF, 'dm-g');
+}
+const freqScreen = (v: string | number, label: string) => {
   const [l, r] = String(v).split('/').map(Number);
-  if (!l) return ICO(flat());
-  return RUN(r ? wave(cyc(l), 3.5, 2.6) + wave(cyc(r), 10.5, 2.6) : wave(cyc(l)));
+  if (!l) return podScreen(flatRow(3), 'OFF', false);
+  // two tones: two waves, L over R
+  const lit = r ? any(sineRows(dcyc(l), 0, 2), sineRows(dcyc(r), 4, 6)) : sineRows(dcyc(l), 0, 6);
+  return podScreen(lit, label.replace(/ ?Hz/, '').replace(/k/g, 'K'), true);
 };
-/** A bar filled to the level: 0 dBFS full, -60 empty; OFF a struck-out box. */
-const levelIco = (db: number) => {
-  const frame = `<rect x="0.6" y="3.6" width="32.8" height="6.8" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
-  if (db <= -100) return ICO(frame + `<line x1="2" y1="12" x2="32" y2="2" stroke="currentColor" stroke-width="1.2"/>`);
-  const w = Math.max(1, (32 * (db + 60)) / 60);
-  return ICO(frame + `<rect x="1" y="4" width="${w.toFixed(1)}" height="6" fill="currentColor"/>`);
+/** A level meter: a wedge of dot columns, lit up to the level (0 dBFS all ten, −60 none); OFF a cross. */
+const levelScreen = (db: number, label: string) => {
+  if (db <= -100) return podScreen((x, y) => { const d = Math.round((x / (ART - 1)) * 6); return d === y || d === 6 - y; }, 'OFF', false);
+  const n = Math.max(1, Math.round((ART * (db + 60)) / 60));
+  let cols = '';
+  for (let x = 0; x < n; x++) {
+    let dots = '';
+    for (let y = 6 - Math.round((x * 6) / (ART - 1)); y < 7; y++) dots += `<circle cx="${x}" cy="${y}" r="0.38" fill="{ON}"/>`;
+    cols += `<g class="rc-lv-c" style="--i:${x}">${dots}</g>`;
+  }
+  return podScreen(() => false, label.split(' ')[0], false, cols);
 };
-/** L above, R below. */
-const chIco = (mode: string) =>
-  RUN((mode === 'right' ? flat(3.5) : wave(2, 3.5, 2.6)) + (mode === 'left' ? flat(10.5) : wave(2, 10.5, mode === 'invert' ? -2.6 : 2.6)));
-/** The beep: `n` bursts (0: steady); `leftOnly` beeps L, R steady. */
-const beepIco = (n: number, leftOnly = false) => {
-  const bursts = (y: number) => n
-    ? Array.from({ length: n }, (_, i) => `<rect x="${(i * 34) / n + 1}" y="${y - 2.5}" width="${Math.max(2, 34 / n / 3)}" height="5" fill="currentColor"/>`).join('')
-    : `<rect x="0" y="${y - 2.5}" width="34" height="5" fill="currentColor"/>`;
-  return RUN(leftOnly ? bursts(3.5).replace(/height="5"/g, 'height="3"') + flat(10.5) : bursts(7));
-};
+/** L on the top rows, R below: a wave where the channel sounds, a flat line where it doesn't, R upside down for Ø. */
+const chScreen = (mode: string) => podScreen(any(
+  mode === 'right' ? flatRow(1) : sineRows(2, 0, 2),
+  mode === 'left' ? flatRow(5) : sineRows(2, 4, 6, mode === 'invert'),
+), ({ stereo: 'ST', left: 'L', right: 'R', invert: 'INV' } as Record<string, string>)[mode] ?? mode, true);
+const dmBtn = (art: string, label: string) => `<span class="dm-name" style="--dm-cols:6"><span class="dm-sr">${label}</span>${art}</span>`;
 
 export class GeneratorsView {
   private unsubscribe?: () => void;
@@ -263,12 +287,12 @@ export class GeneratorsView {
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <button type="button" class="rc-pod-out-name" data-pod-power="${n}" title="REF ${n + 1} on / off">REF ${n + 1}</button>
                 <div class="wbs-quads rc-quads">
-                <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-freq="${v}" title="${String(v).includes('/') ? `Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}` : l}">${freqIco(v)}<span>${l}</span></button>`).join('')}</div></div>
-                <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'Off']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-lvl="${v}" title="${v <= -100 ? 'Off' : `${l} dBFS`}">${levelIco(v)}<span>${l}</span></button>`).join('')}</div></div>
-                <div class="wbs-mod-grp" data-title="CHANNEL"><div class="wbs-sels" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-ch="${v}" title="${v === 'invert' ? 'Phase invert 180° on the right channel' : l}">${chIco(v)}<span>${l}</span></button>`).join('')}</div></div>
+                <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
+                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-freq="${v}" title="${String(v).includes('/') ? `Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}` : l}">${dmBtn(freqScreen(v, l), l)}</button>`).join('')}</div></div>
+                <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'Off']] as const)
+                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-lvl="${v}" title="${v <= -100 ? 'Off' : `${l} dBFS`}">${dmBtn(levelScreen(v, l), l)}</button>`).join('')}</div></div>
+                <div class="wbs-mod-grp" data-title="CHANNEL"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
+                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-ch="${v}" title="${v === 'invert' ? 'Phase invert 180° on the right channel' : l}">${dmBtn(chScreen(v), l)}</button>`).join('')}</div></div>
                 <div class="wbs-mod-grp" data-title="BEEP"><div class="wbs-toggles" role="group" aria-label="REF ${n + 1} beep">
                   <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beep="0" title="Steady tone (up: no beeping)"><span>STEADY</span></button>
                   <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)"><span>L ONLY</span></button></div>
