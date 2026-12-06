@@ -164,3 +164,8 @@ body .rc-pod-panel.wbs-rack {
 .bs-meter { display: flex; gap: 2px; justify-content: center; height: 52px; padding: 2px 3px; box-sizing: border-box; margin-bottom: 4px; background: #08090b; border-radius: 2px; }
 .bs-meter-ch { flex: 1 1 0; min-width: 0; max-width: 20px; display: flex; }
 .bs-meter-ch svg { width: 100% !important; height: 100% !important; }
+/* as the 5.1 strip (user, 2026-12-06: "more like the lower number on the other"): pairs of wide bars, PK +6 0 -6 -12 -36
+   both sides, at their own aspect, centred; taller so the numbers read */
+.bs-meter.p22m-wide { height: 92px; gap: 6px; justify-content: space-evenly; }
+.bs-meter.p22m-wide .p22m-pair { height: 100%; min-width: 0; display: flex; justify-content: center; }
+.bs-meter.p22m-wide .p22m-pair svg { height: 100%; width: auto; max-width: 100%; }

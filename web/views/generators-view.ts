@@ -231,6 +231,8 @@ export class GeneratorsView {
         d();
         // the bars fill their slots (the POD-22 draws them at its own aspect): once, when first drawn
         if (stretched.has(h)) return;
+        // pairs with their scale (the 5.1 strip's look) keep their aspect: the numbers are not stretched
+        if (h.classList.contains('p22m-wide')) { stretched.add(h); return; }
         h.querySelectorAll('svg:not([preserveAspectRatio])').forEach((v) => { v.setAttribute('preserveAspectRatio', 'none'); stretched.add(h); });
       });
     });
