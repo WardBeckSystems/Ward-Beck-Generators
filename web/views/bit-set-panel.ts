@@ -107,7 +107,7 @@ export class BitSetPanel {
   html(): string {
     return `
       <div class="rc-bs-panel wbs-contents">
-        <!-- Only modules: the ABS-1 (its name is the power key), then the XTM extras the real unit lacks -->
+        <!-- Only modules: the ABS-1 (its name is the power key), then the ABS-2: the XTM extras the real unit lacks (the fault generator) -->
         <section class="wbs-mod">
           <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BIT SPITTER</div>
           ${spitterMeter('wbs-flow-bit-spitter', [0, 1])}
@@ -115,7 +115,7 @@ export class BitSetPanel {
           ${quads([[q(PANEL, 'LEVEL dBFS')], [q(PANEL, 'SAMPLE RATE')], [q(PANEL, 'TONE'), q(PANEL, 'VALIDITY')], [q(PANEL, 'CHANNEL B')]])}
         </section>
         <section class="wbs-mod" title="XTM extras: not on the real unit">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-2</span></div><div class="wbs-mod-does">XTM EXTRAS</div>
           ${quads([[ring('SOURCE')], [ring('LINE FAULT')], [q(EXTRAS, 'CHANNEL STATUS')], [q(EXTRAS, 'DATA')]])}
         </section>
         <input type="file" id="bsFile" accept="audio/*,.wav,.mp3" hidden>
@@ -177,7 +177,7 @@ export class BitSetPanel {
     if (h.tagName !== 'BUTTON' || !h.closest('.rc-bs-panel')) return null;
     const r = this.router, b = r.bitBuddyConfig, on = r.bitBuddyEngaged;
     const extras = !!h.closest('section[title]');
-    const module = extras ? 'ABS-1 Bit Spitter · XTM extras' : 'ABS-1 Audio Bit Spitter';
+    const module = extras ? 'ABS-2 Bit Spitter · XTM extras (the fault generator)' : 'ABS-1 Audio Bit Spitter';
     const does = 'An AES3 test signal: tone, noise and test patterns with line faults; the Audio Tap plays it on wbs-flow-bit-spitter (MXL67-4)';
     if (h.id === 'btnToggleBitSpitter') {
       return { module, does, control: 'ABS-1 (power)', value: on ? 'on' : 'off', range: 'on | off', method: 'POST', path: '/api/bitbuddy',

@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved. */
 /**
- * ABS-1 BATCH: the Bit Spitter batch, odd AES67 flows spread over the multicast blocks
+ * ABF-1 BATCH (bit flooding; user 2026-12-06): the Bit Spitter batch, odd AES67 flows spread over the multicast blocks
  * (239.255 / .254 / .253 local, 239.192 / .193 / .195 org, 239.1 / 239.100, 232 SSM,
  * 233.252 and 224.3 ad hoc, 234 unicast-prefix, 228 / 230 reserved), 1 to 16 channels,
  * 44.1 to 96 kHz, 125 µs to 4 ms packets, each announced on SAP.
@@ -47,7 +47,7 @@ export class BitSpitterBatchPanel {
   html(): string {
     return `
         <section class="wbs-mod rc-batch-mod" aria-label="Bit Spitter batch">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">BATCH</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABF-1</span></div><div class="wbs-mod-does">BATCH</div>
           <button type="button" class="wbs-key wbs-key-power" data-batch-power="1" title="The batch: every flow on the network, announced on SAP">BATCH</button>
           <div class="rc-batch-strips"></div>
         </section>`;
@@ -73,7 +73,7 @@ export class BitSpitterBatchPanel {
     const h = el as HTMLElement;
     if (!h.dataset.batchPower || !h.closest('.rc-batch-mod')) return null;
     const on = this.st.active && this.st.running, live = this.st.flows.filter((f) => f.running).length;
-    return { module: 'ABS-1 Bit Spitter BATCH', does: 'Odd AES67 flows across the multicast blocks, 1 to 16 channels, 44.1 to 96 kHz, each announced on SAP',
+    return { module: 'ABF-1 Bit Flooding BATCH', does: 'Odd AES67 flows across the multicast blocks, 1 to 16 channels, 44.1 to 96 kHz, each announced on SAP',
       control: 'BATCH', value: on ? `on, ${live} of ${this.st.flows.length} flows on the wire` : 'off', range: 'active: true | false · quality: good | bad | ugly (all flows)',
       method: 'POST', path: '/api/batch', body: { active: !on }, read: '/api/batch → active, running, flows[].running' };
   }

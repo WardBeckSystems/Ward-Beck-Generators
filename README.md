@@ -6,16 +6,16 @@ Ward-Beck Audio Tap daemon.
 | Generator | Browser (`web/`) | Daemon (`rust/`) |
 |---|---|---|
 | POD-33 reference tones: four REF modules (FREQUENCY 100 Hz / 400 Hz / 1 kHz or a split left / right; LEVEL 0 … -40 dBFS, -18 EBU, -20 SMPTE, Off; CHANNEL stereo / left / right / Ø 180°; BEEP STEADY / L ONLY, 1 2 3 4 a second, 1 / 2 / 10 PPS on the UTC second), one plays at a time, and an OUTPUTS module with the four meters | `views/generators-view.ts`, `sources/pod33-generator.ts` | `Tone` |
-| ABS-1 Bit Spitter (ABB-1 Bit Buddy): LEVEL, TONE, SAMPLE RATE (EXT), CHANNEL B, VALIDITY; XTM EXTRAS: SOURCE (sweep, tone, pink / white / brown noise, walking 1s, PRBS-15, a looped WAV / MP3) and LINE FAULT, each a ring, CHANNEL STATUS, DATA | `views/bit-set-panel.ts`, `sources/spitter-synth.ts` | `spitter::SpitterSynth`, `WalkingOnes` |
-| ABS-1 SET: 1, 2, 4, 8, 16-channel flows (`wbs-flow-bit-spitter-<n>`), a source / level / tone / channel B / line fault per AES pair (SOURCE and LINE FAULT as rings), TRANSMIT on its own AES67 transmitter, FLOW GOOD / BAD / UGLY | `views/bit-spitter-set-panel.ts`, `sources/spitter8-synth.ts` | `spitter8::SpitterBank` (`SIZES`) |
-| ABS-1 BATCH: odd AES67 flows over the multicast blocks (1 to 16 channels, 44.1 to 96 kHz, 125 µs to 4 ms packets, each on SAP); one key, a strip per flow lit while it sends | `views/bit-spitter-batch-panel.ts` | — (the Tap's `wbs_plugin::batch`) |
+| ABS-1 Bit Spitter (ABB-1 Bit Buddy): LEVEL, TONE, SAMPLE RATE (EXT), CHANNEL B, VALIDITY; ABS-2 XTM EXTRAS (the fault generator): SOURCE (sweep, tone, pink / white / brown noise, walking 1s, PRBS-15, a looped WAV / MP3) and LINE FAULT, each a ring, CHANNEL STATUS, DATA | `views/bit-set-panel.ts`, `sources/spitter-synth.ts` | `spitter::SpitterSynth`, `WalkingOnes` |
+| ABS-16 SET (16 channels at most): 1, 2, 4, 8, 16-channel flows (`wbs-flow-bit-spitter-<n>`), a source / level / tone / channel B / line fault per AES pair, each module named for its output (ABS-12, ABS-34 … ABS-1516; SOURCE and LINE FAULT as rings), TRANSMIT on its own AES67 transmitter, FLOW GOOD / BAD / UGLY | `views/bit-spitter-set-panel.ts`, `sources/spitter8-synth.ts` | `spitter8::SpitterBank` (`SIZES`) |
+| ABF-1 BATCH (bit flooding): odd AES67 flows over the multicast blocks (1 to 16 channels, 44.1 to 96 kHz, 125 µs to 4 ms packets, each on SAP); one key, a strip per flow lit while it sends | `views/bit-spitter-batch-panel.ts` | — (the Tap's `wbs_plugin::batch`) |
 | Arpeggio: an 8-channel song (`wbs-flow-bit-spitter-arp`), a track per channel, each a 4-bar × 4-octave note roll; tones (sine, triangle, saw, square, pluck) or drums (kick, snare, closed / open hat, TUNE and DECAY); GENERATE, PLAY, TEMPO. Modules ARP, TRACKS, CH n, ROLL | `views/arpeggio-panel.ts`, `arpeggio.css` | `arpeggio::Song`, `ArpSynth` |
 | 8-channel test signals: channel ID (n × 100 Hz) and the 1 kHz diagonal | — | `multichannel::ChannelId`, `Diagonal` |
 | Test tones: sine, pink noise, 20 Hz–20 kHz sweep | `sources/test-generator.ts`, `dsp/` | `synthesize_test_signal_buffer` |
 
 Every spitter has a meter on top (the host's micro POD-22 bars, a bar per channel). A generator asked for before the
 first click starts once the AudioContext runs (`sources/when-running.ts`). `views/quads.ts` lays a module's groups
-out 2 × 2. Module faces: brand top left, model number (POD-33, ABS-1) top right, what it does at the foot.
+out 2 × 2. Module faces: brand top left, model number (POD-33, ABS-1, ABS-2, ABS-16, ABS-12 …, ABF-1) top right, what it does at the foot.
 
 ## Browser
 

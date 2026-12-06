@@ -7,7 +7,7 @@
  * (XTM css/components/wbs-modules.css, .wbs-quads).
  */
 
-import { dotNameSvg } from '../../../src/views/xtm/lib/dot-name';
+import { dotNameSvg, fitDots } from '../../../src/views/xtm/lib/dot-name';
 
 /** One group's markup (`rows` is kept for callers; the pitch, not the share, sets its height now). */
 export interface QuadGroup { html: string; rows?: number }
@@ -26,14 +26,14 @@ const dmText = (l: string) => l.replace(/Ø/g, 'PHASE').replace(/°/g, '').repla
  * A group of choices: a red dot-matrix screen a line, its latching key beside it the selector (user, 2026-12-05:
  * "i want to see the list as dot matrix art … and a selector"); the line picked turns green, screen and key
  * (css/components/wbs-modules.css .wbs-sels-dm). Every screen is `cols` letters (DM_COLS), so the letters are one
- * size in every group; a longer label is squeezed in (dot-name.ts), and past twice that it scrolls.
+ * size in every group; a longer label is shortened to fit (fitDots), never squeezed: dot matrix is a fixed width.
  */
 const DM_COLS = 6;
 export function strip(title: string, lines: string, aria = title, role = 'group'): string {
   const label = /(<button\b[^>]*\bclass="wbs-sel\b[^"]*"[^>]*>)<span>([^<]*)<\/span>/g;
   const cols = DM_COLS;
   const screens = lines.replace(label, (_, open: string, l: string) => {
-    const t = dmText(l);
+    const t = fitDots(dmText(l), cols);
     return `${open}<span class="dm-name" style="--dm-cols:${cols}"><span class="dm-sr">${l}</span>`
       + dotNameSvg(t, cols, 'red').replace('<svg ', '<svg class="dm-r" ') + dotNameSvg(t, cols, 'green').replace('<svg ', '<svg class="dm-g" ') + '</span>';
   });

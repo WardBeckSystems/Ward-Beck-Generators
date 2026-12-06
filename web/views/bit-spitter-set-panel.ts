@@ -30,6 +30,8 @@ type Quality = (typeof QUALITIES)[number][0];
 const pairsFor = (n: number): number => Math.max(1, Math.ceil(n / 2));
 const flowId = (n: number): string => `wbs-flow-bit-spitter-${n}`;
 const pairName = (n: number, i: number): string => (n === 1 ? 'AES 1 A' : `AES ${2 * i + 1}/${2 * i + 2}`);
+/** A pair module's model no.: the output it makes, ABS-12, ABS-34 … (the SET is the ABS-16: it does 16 channels; user 2026-12-06) */
+const pairModel = (n: number, i: number): string => (n === 1 ? 'ABS-1' : `ABS-${2 * i + 1}${2 * i + 2}`);
 
 interface Flow { active: boolean; pairs: Spitter8Pair[] }
 interface Tx { running: boolean; quality: Quality; multicast_ip?: string; impairments?: Record<string, number>; error?: string | null }
@@ -89,7 +91,7 @@ export class BitSpitterSetPanel {
       <div class="rc-bsset-panel wbs-contents">
         <!-- Only modules: the set's control module (flow size, ACTIVE, TX, network), then one module per AES pair -->
         <section class="wbs-mod">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">SET</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-16</span></div><div class="wbs-mod-does">SET</div>
           <div class="bs-set-meter"></div>
           ${quads([
             [{ html: strip('CHANNELS', SPITTER_SIZES.map((n) =>
@@ -117,7 +119,7 @@ export class BitSpitterSetPanel {
       const bottom: [QuadGroup[], QuadGroup[]] = n === 1 ? [g('level_db'), g('tone_hz')] : [[...g('level_db'), ...g('tone_hz')], g('ch_b')];
       return `
         <section class="wbs-mod" data-bsset-row="${i}" aria-label="${pairName(n, i)}">
-          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>ABS-1</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
+          <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${pairModel(n, i)}</span></div><div class="wbs-mod-does">${pairName(n, i)}</div>
           ${spitterMeter(flowId(n), n === 1 ? [0] : [2 * i, 2 * i + 1])}
           ${quads([g('pattern'), g('fault'), ...bottom])}
         </section>`;
@@ -170,7 +172,7 @@ export class BitSpitterSetPanel {
     if (h.tagName !== 'BUTTON' || !h.closest('.rc-bsset-panel')) return null;
     const d = h.dataset, n = this.sel, id = flowId(n), f = this.flows.get(n)!, tx = this.txs.get(n)!;
     const does = `The Bit Spitter's own ${n}-channel flow (${id}) and its AES67 transmitter; the Audio Tap plays it`;
-    const module = `ABS-1 Bit Spitter SET · ${n} ch`;
+    const module = `ABS-16 Bit Spitter SET · ${n} ch`;
     const txRead = `/api/aes67 → transmitters[flow_id = ${id}]`;
     if (d.bssetSize) {
       const k = +d.bssetSize;
@@ -195,7 +197,7 @@ export class BitSpitterSetPanel {
     if (!col) return null;
     const pairs: (Record<string, unknown> | null)[] = Array.from({ length: pairsFor(n) }, () => null);
     pairs[i] = { [key]: wire(key, d.bssetVal) };
-    return { module: `ABS-1 Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
+    return { module: `${pairModel(n, i)} Bit Spitter · ${pairName(n, i)}`, does, control: col.title,
       value: (p && col.opts.find(([v]) => lit(key, v, p))?.[1]) ?? '—', range: col.opts.map(([, l]) => l).join(' | '),
       method: 'POST', path: `/api/bitspitter/${n}`, body: { pairs }, read: `/api/bitspitter/${n} → pairs[${i}].${key}` };
   }

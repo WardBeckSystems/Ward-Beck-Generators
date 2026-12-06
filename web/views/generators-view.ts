@@ -19,7 +19,7 @@ import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
 import { renderDotMatrix, dotPaths } from '../../../src/views/xtm/lib/dot-matrix';
-import { DM_GREEN, DM_GREEN_OFF, DM_RED, DM_RED_OFF } from '../../../src/views/xtm/lib/dot-name';
+import { DM_GREEN, DM_GREEN_OFF, DM_RED, DM_RED_OFF, fitDots } from '../../../src/views/xtm/lib/dot-name';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -44,7 +44,7 @@ interface CbcStatus {
 /* The POD-33's choices on red dot-matrix screens (user, 2026-12-05: "can we make these dot matrix … maybe one that is
    a level meter … two twos of tones … be creative show movement"): each line is dot art beside a short dot label,
    red, green when picked. While its REF plays, the picked line moves: waves scroll, the level meter sweeps up to its
-   level. The art is a 7-dot-high window ART dots wide, the label LBL letters (squeezed in when longer). */
+   level. The art is a 7-dot-high window ART dots wide, the label LBL letters (shortened to fit, never squeezed: dot matrix is a fixed width). */
 const ART = 10, LBL = 4, DPITCH = 6.2;
 type Lit = (x: number, y: number) => boolean;
 /** A sine across the art (period ART dots × `per`), `cyc` cycles, in rows y0…y1 (flip: upside down). */
@@ -68,9 +68,7 @@ function podScreen(lit: Lit, label: string, roll: boolean, extra = ''): string {
     grid = dotPaths({ [off]: grid }, 0.38);
     const run = lit1 ? dotPaths({ [on]: lit1 }, 0.38) : '';
     const tw = LBL * DPITCH - 1.2, w = ART + 0.6 + tw;
-    const txt = label.length > LBL
-      ? `<svg x="${ART + 0.6}" y="-0.5" width="${tw}" height="7" viewBox="-0.5 -0.5 ${(label.length * DPITCH - 1.2).toFixed(1)} 7" preserveAspectRatio="none" overflow="visible">${renderDotMatrix(label, 0, 0, 1, on, off)}</svg>`
-      : renderDotMatrix(label.padStart(LBL), ART + 1.1, 0, 1, on, off);
+    const txt = renderDotMatrix(fitDots(label, LBL).padStart(LBL), ART + 1.1, 0, 1, on, off);
     return `<svg class="${cls}" viewBox="-0.8 -0.8 ${(w + 1.6).toFixed(1)} 7.6" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${grid}`
       + `<svg x="-0.5" y="-0.5" width="${ART}" height="7" viewBox="-0.5 -0.5 ${ART} 7" overflow="hidden"><g class="${roll ? 'rc-ico-roll' : 'rc-dm-art'}" style="--roll:-${ART}px">${extra ? extra.replace(/\{ON\}/g, on).replace(/\{OFF\}/g, off) : run}</g></svg>${txt}</svg>`;
   };
