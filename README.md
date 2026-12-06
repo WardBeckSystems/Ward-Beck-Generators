@@ -44,6 +44,7 @@ In the XTM: **ref tones**, **spitters** and **arpeggio**, in the footer's INPUTS
 | `GET` / `POST /api/arpeggio` | the arpeggio |
 | `GET` / `POST /api/aes67` | the transmitters the SET and arpeggio send on |
 | `/api/cbc/…` | the CBC / Radio-Canada pattern studio (`GeneratorsView`'s `cbcHost`; the XTM passes `null`) |
+| LTC: SMPTE ST 12-1 timecode as PCM, 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps (biphase mark, a pure function of the time of day; the TAP's TC24 … TC100 generators, UTC / computer / offset) | — | `ltc::Ltc` (`RATES`) |
 
 ## Daemon
 
