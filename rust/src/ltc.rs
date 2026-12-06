@@ -10,15 +10,25 @@
 //! The word (ST 12-1, bit 0 first): frame units 0-3, frame tens 8-9, drop frame 10, colour
 //! frame 11, seconds units 16-19, tens 24-26, minutes units 32-35, tens 40-42, hours units
 //! 48-51, tens 56-57; user bits in the eight groups 4, 12, 20, 28, 36, 44, 52, 60; binary
-//! group flags; the biphase phase correction (bit 27 at 24 / 30 / 60, bit 59 at 25 and its
-//! multiples) set so every word has an even number of zeros, and the sync word 64-79
+//! group flags; the biphase phase correction (bit 27 at 24 / 30, bit 59 at 25 and at the high
+//! rates) set so every word has an even number of zeros, and the sync word 64-79
 //! (0011 1111 1111 1101).
+//!
+//! Above 30 fps the frame field (two bits of tens: 0 … 39) cannot hold the frame, so the word
+//! counts frame groups as ST 12-1 does for 50 / 60 fps: at 59.94 / 60 the frame pair (0 … 29) with
+//! bit 27 set on the pair's second frame; at 100 (four 25 fps frames a label, the same idea carried
+//! on) the frame quad (0 … 24) with the frame in the quad in bits 27 (1) and 43 (2).
 //!
 //! Biphase mark: every bit cell starts with a transition, a 1 has a second one half way. With
 //! the phase correction every word starts at the same level, so a sample's level is the
 //! parity of the transitions before it in its word. Each output sample is the mean of 8 sub
 //! samples across its own interval (a box filter: the edges are slewed over a sample, about
 //! 21 µs at 48 kHz, inside ST 12-1's 25 ± 5 µs rise time) at half scale (-6 dBFS).
+//!
+//! `Decoder` reads it back (the TAP's TC-R reader): zero crossings with hysteresis, each interval a
+//! whole bit cell (0) or half of one (two halves: 1) against a cell length it learns as it goes
+//! (24 … 100 fps at any sample rate), the bits shifted in until the sync word closes a word.
+//! Forwards only (a word played backwards is not read).
 
 /// One LTC rate: the XTM's model number (TC24 …), frames a second as a ratio, drop frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,8 +106,16 @@ pub fn label(r: &Rate, n: u64) -> Tc {
     Tc { h: ((s / 3600) % 24) as u32, m: ((s / 60) % 60) as u32, s: (s % 60) as u32, f: f as u32 }
 }
 
+/// Frames a label at a rate: 1 up to 30 fps, 2 at 59.94 / 60, 4 at 100.
+pub fn group(nominal: u64) -> u32 {
+    if nominal <= 30 { 1 } else if nominal % 30 == 0 { (nominal / 30) as u32 } else { (nominal / 25) as u32 }
+}
+
 /// The 80 bits of a word (bit 0 first).
 pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
+    let g = group(r.nominal());
+    let sub = tc.f % g;
+    let tc = Tc { f: tc.f / g, ..tc };
     let mut b = [false; 80];
     let mut put = |at: usize, n: usize, v: u32| (0..n).for_each(|i| b[at + i] = v >> i & 1 == 1);
     put(0, 4, tc.f % 10);
@@ -109,11 +127,15 @@ pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
     put(48, 4, tc.h % 10);
     put(56, 2, tc.h / 10);
     b[10] = r.drop;
+    if g > 1 {
+        b[27] = sub & 1 == 1;
+        b[43] = sub & 2 == 2;
+    }
     // sync word 0011 1111 1111 1101
     for (i, v) in [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1].iter().enumerate() {
         b[64 + i] = *v == 1;
     }
-    let corr = if r.nominal() % 25 == 0 { 59 } else { 27 };
+    let corr = if r.nominal() % 25 == 0 || g > 1 { 59 } else { 27 };
     let ones = b.iter().filter(|x| **x).count();
     b[corr] = ones % 2 == 1; // an even number of ones (and of zeros) in the word
     b
@@ -184,6 +206,161 @@ impl Ltc {
     }
 }
 
+/// A word as read: the label, its flags, the user bits and the 80 bits themselves.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Word {
+    pub tc: Tc,
+    pub drop: bool,
+    pub colour: bool,
+    /// the eight user-bit groups as hex, group 1 first ("00000000")
+    pub user: String,
+    /// bits 27, 43, 58, 59 (binary group flags and the phase correction, whose roles change with the rate)
+    pub flags: [bool; 4],
+    /// an even number of zeros (the phase correction did its work)
+    pub parity_ok: bool,
+    /// the 80 bits, bit 0 first
+    pub bits: [bool; 80],
+    /// the sample (since the decoder began) where the word ended
+    pub at: u64,
+}
+
+impl Word {
+    /// `g`: frames a label (group()), from the rate the reader hears
+    fn of(b: &[bool; 80], at: u64, g: u32) -> Word {
+        let n = |at: usize, w: usize| (0..w).map(|j| (b[at + j] as u32) << j).sum::<u32>();
+        let sub = if g > 1 { b[27] as u32 + 2 * (b[43] as u32) * (g > 2) as u32 } else { 0 };
+        let tc = Tc { h: n(56, 2) * 10 + n(48, 4), m: n(40, 3) * 10 + n(32, 4), s: n(24, 3) * 10 + n(16, 4), f: (n(8, 2) * 10 + n(0, 4)) * g + sub };
+        let user: String = (0..8).map(|g| format!("{:X}", n(4 + 8 * g, 4))).collect();
+        Word {
+            tc,
+            drop: b[10],
+            colour: b[11],
+            user,
+            flags: [b[27], b[43], b[58], b[59]],
+            parity_ok: b.iter().filter(|x| !**x).count() % 2 == 0,
+            bits: *b,
+            at,
+        }
+    }
+}
+
+const SYNC: [bool; 16] = [false, false, true, true, true, true, true, true, true, true, true, true, true, true, false, true];
+
+/// LTC from PCM, a block at a time.
+pub struct Decoder {
+    rate: f64,
+    /// samples seen
+    n: u64,
+    /// the level: high, and the last crossing (fractional sample)
+    high: bool,
+    last_edge: f64,
+    /// the learnt bit cell, samples
+    cell: f64,
+    /// a half cell waiting for its pair
+    half: bool,
+    bits: [bool; 80],
+    have: usize,
+    /// the running peak (for the hysteresis)
+    peak: f32,
+    prev: f32,
+}
+
+impl Decoder {
+    pub fn new(sample_rate: u32) -> Self {
+        let rate = sample_rate as f64;
+        Decoder { rate, n: 0, high: false, last_edge: -1.0, cell: rate / 2400.0, half: false, bits: [false; 80], have: 0, peak: 0.0, prev: 0.0 }
+    }
+
+    /// The bit cell learnt, in samples (the frame rate is sample_rate / (80 · cell)).
+    pub fn cell(&self) -> f64 {
+        self.cell
+    }
+    /// Frames a second by the cell learnt.
+    pub fn fps(&self) -> f64 {
+        self.rate / (80.0 * self.cell)
+    }
+    /// The level's peak (0 … 1).
+    pub fn peak(&self) -> f32 {
+        self.peak
+    }
+
+    fn bit(&mut self, v: bool, out: &mut Vec<Word>) {
+        self.bits.copy_within(1.., 0);
+        self.bits[79] = v;
+        self.have = (self.have + 1).min(80);
+        if self.have == 80 && self.bits[64..] == SYNC {
+            // the rate heard says how many frames a label holds (above 40 fps: pairs; above 80: quads)
+            let f = self.fps();
+            let g = if f > 80.0 { 4 } else if f > 40.0 { 2 } else { 1 };
+            out.push(Word::of(&self.bits, self.n, g));
+            self.have = 16; // the sync word is the next word's start of nothing: 64 more bits to come
+        }
+    }
+
+    fn interval(&mut self, d: f64, out: &mut Vec<Word>) {
+        // a lost carrier, or a crossing far too soon or late: start over
+        if d > self.cell * 3.0 || d < 1.0 {
+            self.half = false;
+            self.have = 0;
+            if d > 1.0 && d < self.rate / 1000.0 {
+                self.cell = d; // learn a new rate from a long interval
+            }
+            return;
+        }
+        if d < self.cell * 0.75 {
+            self.cell += 0.05 * (2.0 * d - self.cell);
+            if self.half {
+                self.half = false;
+                self.bit(true, out);
+            } else {
+                self.half = true;
+            }
+        } else {
+            self.cell += 0.05 * (d - self.cell);
+            if self.half {
+                // a lone half: out of step
+                self.half = false;
+                self.have = 0;
+            }
+            self.bit(false, out);
+        }
+    }
+
+    /// Read a block; the words it closed.
+    pub fn push(&mut self, x: &[f32]) -> Vec<Word> {
+        let mut out = Vec::new();
+        for &v in x {
+            self.peak = (self.peak * 0.9999).max(v.abs());
+            let th = (self.peak * 0.1).max(0.002);
+            let cross = if self.high { v < -th } else { v > th };
+            if cross {
+                // the crossing between the last sample and this one (linear)
+                let frac = if (v - self.prev).abs() > 1e-9 { (-self.prev / (v - self.prev)).clamp(0.0, 1.0) as f64 } else { 0.5 };
+                let at = self.n as f64 - 1.0 + frac;
+                if self.last_edge >= 0.0 {
+                    let d = at - self.last_edge;
+                    self.interval(d, &mut out);
+                }
+                self.last_edge = at;
+                self.high = !self.high;
+            }
+            self.prev = v;
+            self.n += 1;
+        }
+        out
+    }
+}
+
+/// The frame rate a run of words says: the highest frame label seen + 1, drop frame from the flag
+/// (30 + DF = 29.97, 60 + DF = 59.94).
+pub fn rate_of(max_frame: u32, drop: bool) -> String {
+    match (max_frame + 1, drop) {
+        (30, true) => "29.97 DF".into(),
+        (60, true) => "59.94 DF".into(),
+        (n, _) => n.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,37 +408,11 @@ mod tests {
         }
     }
 
-    /// A reader's view: edges → half / whole cells → bits → the sync word → the label.
-    fn decode(v: &[f64], rate: &Rate, sr: f64) -> Vec<String> {
-        let cell = sr / (rate.fps() * 80.0);
-        let mut edges = vec![];
-        for i in 1..v.len() {
-            if v[i - 1].signum() != v[i].signum() {
-                edges.push(i as f64);
-            }
-        }
-        let mut bits = vec![];
-        let mut k = 1;
-        while k < edges.len() {
-            let d = edges[k] - edges[k - 1];
-            if d < cell * 0.75 {
-                bits.push(true);
-                k += 2;
-            } else {
-                bits.push(false);
-                k += 1;
-            }
-        }
-        let sync = [false, false, true, true, true, true, true, true, true, true, true, true, true, true, false, true];
-        let mut out = vec![];
-        for i in 64..bits.len().saturating_sub(16) {
-            if bits[i..i + 16] == sync && i >= 64 {
-                let b = &bits[i - 64..i];
-                let n = |at: usize, w: usize| (0..w).map(|j| (b[at + j] as u32) << j).sum::<u32>();
-                out.push(format!("{}{}:{}{}:{}{}:{}{}", n(56, 2), n(48, 4), n(40, 3), n(32, 4), n(24, 3), n(16, 4), n(8, 2), n(0, 4)));
-            }
-        }
-        out
+    /// The labels a reader reads from `v`.
+    fn decode(v: &[f64], _rate: &Rate, sr: f64) -> Vec<String> {
+        let mut d = Decoder::new(sr as u32);
+        let x: Vec<f32> = v.iter().map(|s| *s as f32).collect();
+        x.chunks(480).flat_map(|c| d.push(c)).map(|w| w.tc.to_string()).collect()
     }
 
     #[test]
@@ -292,6 +443,27 @@ mod tests {
         let got = decode(&v, &df, 48000.0);
         let i = got.iter().position(|t| t == "00:00:59:29").unwrap();
         assert_eq!(got[i + 1], "00:01:00:02");
+    }
+
+    #[test]
+    fn decoder_reads_every_rate() {
+        for rate in RATES {
+            for sr in [44100u32, 48000, 96000] {
+                let mut g = Ltc::new(rate, sr);
+                let mut v = vec![0.0; sr as usize * 2];
+                g.fill(sr as u64 * (10 * 3600 + 20 * 60 + 30), &mut v);
+                let x: Vec<f32> = v.iter().map(|s| *s as f32 * 0.3).collect();
+                let mut d = Decoder::new(sr);
+                let words: Vec<Word> = x.chunks(256).flat_map(|c| d.push(c)).collect();
+                assert!(words.len() as f64 >= rate.fps() * 2.0 - 4.0, "{} @ {sr}: {} words", rate.key, words.len());
+                let last = words.last().unwrap();
+                assert!(last.tc.h == 10 && last.tc.m == 20 && last.tc.s == 31, "{} @ {sr}: {}", rate.key, last.tc);
+                assert!(words.iter().all(|w| w.parity_ok && w.drop == rate.drop));
+                let max = words.iter().map(|w| w.tc.f).max().unwrap();
+                assert_eq!(rate_of(max, last.drop), rate.name(), "{} @ {sr}", rate.key);
+                assert!((d.fps() - rate.fps()).abs() < rate.fps() * 0.02, "{} @ {sr}: fps {}", rate.key, d.fps());
+            }
+        }
     }
 
     #[test]
