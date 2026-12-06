@@ -12,6 +12,7 @@ Ward-Beck Audio Tap daemon.
 | Arpeggio: an 8-channel song (`wbs-flow-bit-spitter-arp`), a track per channel, each a 4-bar × 4-octave note roll; tones (sine, triangle, saw, square, pluck) or drums (kick, snare, closed / open hat, TUNE and DECAY); GENERATE, PLAY, TEMPO. Modules ARP, TRACKS, CH n, ROLL | `views/arpeggio-panel.ts`, `arpeggio.css` | `arpeggio::Song`, `ArpSynth` |
 | 8-channel test signals: channel ID (n × 100 Hz) and the 1 kHz diagonal | — | `multichannel::ChannelId`, `Diagonal` |
 | Test tones: sine, pink noise, 20 Hz–20 kHz sweep | `sources/test-generator.ts`, `dsp/` | `synthesize_test_signal_buffer` |
+| LTC: SMPTE ST 12-1 timecode as PCM, 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps (biphase mark, a pure function of the time of day; the TAP's TC24 … TC100 generators, UTC / computer / offset) | — | `ltc::Ltc` (`RATES`) |
 
 Every spitter has a meter on top (the host's micro POD-22 bars, a bar per channel). A generator asked for before the
 first click starts once the AudioContext runs (`sources/when-running.ts`). `views/quads.ts` lays a module's groups
@@ -44,7 +45,6 @@ In the XTM: **ref tones**, **spitters** and **arpeggio**, in the footer's INPUTS
 | `GET` / `POST /api/arpeggio` | the arpeggio |
 | `GET` / `POST /api/aes67` | the transmitters the SET and arpeggio send on |
 | `/api/cbc/…` | the CBC / Radio-Canada pattern studio (`GeneratorsView`'s `cbcHost`; the XTM passes `null`) |
-| LTC: SMPTE ST 12-1 timecode as PCM, 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps (biphase mark, a pure function of the time of day; the TAP's TC24 … TC100 generators, UTC / computer / offset) | — | `ltc::Ltc` (`RATES`) |
 
 ## Daemon
 
