@@ -5,7 +5,7 @@
  * roll per channel"): a module per channel — its voice, its LEVEL, and its own roll 4 octaves wide
  * and 4 bars (64 sixteenths) long, the keyboard across the top and the notes falling from it
  * (user: "flip this vertically so the notes fall from the piano"), a key lighting as its note
- * plays — then the eight meters, then ARP (transport, tempo, note length, NEW / CLEAR). A click
+ * plays; its voice (tone or drum, LEVEL, a drum's TUNE / DECAY) behind its bottom screw — then the eight meters, then ARP (transport, tempo, note length, NEW / CLEAR). A click
  * on a roll adds a note of the chosen length, a click on a note takes it away. NEW writes a new
  * 8-channel song (bass, arpeggios, pad, melody, then a kit: kick, snare, closed and open hi-hat).
  *
@@ -89,12 +89,15 @@ export class ArpeggioPanel {
         <section class="wbs-mod rc-arp-ch-mod" data-arp-trk="${i}" style="--arp-hue:${HUES[i]}">
           ${top()}
           <div class="rc-arp-name"><b>${i + 1}</b><span></span></div>
+          <div class="rc-arp-set" role="group" aria-label="CH ${i + 1} voice">
           <div class="wbs-mod-grp" data-title="TONE"><div class="wbs-keys" style="--wbs-keys:${TONES.length}" role="group" aria-label="Tone">${keys(TONES)}</div></div>
           <div class="wbs-mod-grp" data-title="DRUM"><div class="wbs-keys" style="--wbs-keys:${DRUMS.length}" role="group" aria-label="Drum">${keys(DRUMS)}</div></div>
           <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-keys" style="--wbs-keys:5">${LEVELS.map(([v, l]) =>
             `<button type="button" class="wbs-key" data-arp-level="${v === null ? 'off' : v}">${l}</button>`).join('')}</div></div>
           <div class="wbs-mod-grp rc-arp-tune" data-title="TUNE Hz"><div class="wbs-keys" style="--wbs-keys:${ROW_KEYS}"></div></div>
           <div class="wbs-mod-grp rc-arp-decay" data-title="DECAY ms"><div class="wbs-keys" style="--wbs-keys:${ROW_KEYS}"></div></div>
+          </div>
+          <button type="button" class="rc-arp-screw" data-arp-screw aria-expanded="false" title="CH ${i + 1} voice: tone or drum, level, tune, decay"></button>
           <canvas class="rc-arp-roll" data-arp-roll="${i}" width="${PITCHES * COL_W}" height="${KEYS_H + STEPS * ROW_H}" aria-label="CH ${i + 1} roll: click to add or remove a note"></canvas>
           <div class="wbs-mod-does">CH ${i + 1}</div>
         </section>`;
@@ -216,6 +219,13 @@ export class ArpeggioPanel {
 
   private button(b: HTMLButtonElement): void {
     const d = b.dataset, s = this.song;
+    // behind the bottom screw (user, 2026-12-07: "this should all be behind the bottom screw"): the channel's voice
+    if (d.arpScrew !== undefined) {
+      const m = b.closest<HTMLElement>('.rc-arp-ch-mod')!;
+      const open = m.classList.toggle('rc-arp-open');
+      b.setAttribute('aria-expanded', String(open));
+      return;
+    }
     if (d.arpLen) { this.len = +d.arpLen; return this.paint(); }
     const trk = b.closest<HTMLElement>('[data-arp-trk]');
     if (trk) this.sel = +trk.dataset.arpTrk!;

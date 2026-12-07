@@ -11,8 +11,8 @@
   box-shadow: inset 4px 0 0 hsl(var(--arp-hue) 80% 50%); font: 700 0.62rem 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; overflow: hidden; }
 .rc-arp-name b { color: hsl(var(--arp-hue) 75% 38%); }
 .rc-arp-name span { overflow: hidden; text-overflow: ellipsis; }
-.rc-arp-ch-mod > .wbs-mod-grp, .rc-arp-name { flex: none; }
-.rc-arp-ch-mod .wbs-mod-grp[hidden] { display: none; }
+.rc-arp-set > .wbs-mod-grp, .rc-arp-name { flex: none; }
+.rc-arp-set .wbs-mod-grp[hidden] { display: none; }
 .rc-arp-ch-mod.rc-arp-muted .rc-arp-roll { opacity: 0.5; }
 .rc-arp-ch-mod .wbs-mod-does { color: hsl(var(--arp-hue, 0) 75% 60%); }
 .rc-arp-panel.wbs-bay .rc-arp-roll { display: block; flex: 1 1 auto; min-height: 0; width: 100%; min-width: 0; image-rendering: pixelated; cursor: crosshair; color: currentColor; }
@@ -20,4 +20,18 @@
 /* TRACKS: the eight meters (micro POD-22 pairs) */
 .rc-arp-tracks { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; container-type: size; }
 
-.rc-arp-off .rc-arp-roll, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-ch-mod > .wbs-mod-grp { opacity: 0.35; pointer-events: none; }
+.rc-arp-off .rc-arp-roll, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-set { opacity: 0.35; pointer-events: none; }
+
+/* the voice behind the bottom screw (user, 2026-12-07): the screw is the button, the voice opens over the roll's foot */
+.rc-arp-panel .rc-arp-ch-mod { position: relative; --wbs-screw-b: none; }
+.rc-arp-screw {
+  position: absolute; z-index: 5; left: 50%; bottom: 5px; width: 16px; height: 16px; margin: 0 0 0 -8px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--wbs-screw) center / 12px 12px no-repeat; transition: box-shadow 0.15s ease;
+}
+.rc-arp-screw:hover, .rc-arp-screw:focus-visible { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c); outline: none; }
+.rc-arp-open .rc-arp-screw { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c), 0 0 8px var(--wbs-legend, #ea580c); }
+.rc-arp-set {
+  display: none; position: absolute; z-index: 6; left: 4px; right: 4px; bottom: 24px; flex-direction: column; gap: 9px; padding: 6px 5px; box-sizing: border-box;
+  background: #15171a; border: 1px solid #000; border-radius: 3px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+.rc-arp-open .rc-arp-set { display: flex; }
