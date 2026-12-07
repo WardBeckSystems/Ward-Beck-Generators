@@ -1,31 +1,23 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved. */
 /* ABS-1 Bit Spitter arpeggio (views/arpeggio-panel.ts) on the WBS module contract (XTM docs/MODULE-CONTRACT.md):
-   ARP transport · TRACKS (a level meter under every track, as in Pro Tools) · CH (the picked track's voice) ·
-   the ROLL fills the rest of the bay. */
+   a module per channel (its voice, LEVEL, a drum's TUNE / DECAY, then its roll: the keyboard on top, the notes
+   falling from it) · TRACKS (the eight meters) · ARP (transport, tempo, note length, song). */
 .rc-arp-panel.wbs-bay .rc-arp-tracks-mod { --wbs-mod-w: 170px; --wbs-mod-max: 200px; }
-.rc-arp-panel.wbs-bay .rc-arp-ch-mod { --wbs-mod-w: 170px; --wbs-mod-max: 200px; }
-.rc-arp-panel.wbs-bay .rc-arp-roll-mod { flex: 1 1 auto; max-width: none; }
-.rc-arp-panel.wbs-bay .rc-arp-roll { display: block; flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; min-width: 0; image-rendering: pixelated; cursor: crosshair; color: currentColor; }
+.rc-arp-panel.wbs-bay .rc-arp-ch-mod { --wbs-mod-w: 150px; --wbs-mod-max: 200px; }
 .rc-arp-panel.wbs-bay .rc-arp-bpm { align-self: center; padding: 3px 2px; text-align: center; font: 800 0.6rem ui-monospace, monospace; color: #15803d; background: #f4f1e6; }
 
-/* TRACKS: 1 … 8 down the module, each a scribble strip (its colour, its voice's icon, its number and name) and its
-   latching key, then its meter: the micro POD-22 bar laid on its side, as wide as the strip, quiet left, PK right */
-.rc-arp-tracks { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; container-type: size; }
-/* the eight rows share the module's height: strip and meter grow with it */
-.rc-arp-trk { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
-.rc-arp-tab.wbs-sel { width: 100%; height: clamp(19px, calc(100cqh / 8 * 0.5), 30px); box-shadow: inset 4px 0 0 hsl(var(--arp-hue) 80% 50%); padding-left: 7px; }
-.rc-arp-tab.wbs-sel::after { top: calc(50% - 8px); }
-.rc-arp-tab.wbs-sel.active::after { top: calc(50% - 7px); }
-.rc-arp-tab b { flex: none; color: hsl(var(--arp-hue) 75% 38%); }
-.rc-arp-tab.rc-arp-muted { opacity: 0.45; }
-.rc-arp-ico { flex: none; display: flex; }
-.rc-arp-ico svg { width: 20px; height: 9px; display: block; overflow: visible; color: #111; }
-.rc-arp-vu { position: relative; height: clamp(5px, calc(100cqh / 8 * 0.2), 12px); width: calc(100% - 22px); overflow: hidden; container-type: size; background: #08090b; border-radius: 1px; }
-.rc-arp-vu svg { position: absolute; left: 100%; top: 0; width: 100cqh !important; height: 100cqw !important; transform-origin: 0 0; transform: rotate(90deg); }
-body .rc-arp-vu .p22-bg { fill: #08090b; }
+/* a channel: number and name on a scribble strip in its colour, voice keys as icons, the roll filling the rest */
+.rc-arp-name { display: flex; align-items: center; gap: 5px; padding: 2px 6px; background: var(--wbs-strip, #f4f1e6); color: var(--wbs-strip-ink, #111);
+  box-shadow: inset 4px 0 0 hsl(var(--arp-hue) 80% 50%); font: 700 0.62rem 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; overflow: hidden; }
+.rc-arp-name b { color: hsl(var(--arp-hue) 75% 38%); }
+.rc-arp-name span { overflow: hidden; text-overflow: ellipsis; }
+.rc-arp-ch-mod > .wbs-mod-grp, .rc-arp-name { flex: none; }
+.rc-arp-ch-mod .wbs-mod-grp[hidden] { display: none; }
+.rc-arp-ch-mod.rc-arp-muted .rc-arp-roll { opacity: 0.5; }
+.rc-arp-ch-mod .wbs-mod-does { color: hsl(var(--arp-hue, 0) 75% 60%); }
+.rc-arp-panel.wbs-bay .rc-arp-roll { display: block; flex: 1 1 auto; min-height: 0; width: 100%; min-width: 0; image-rendering: pixelated; cursor: crosshair; color: currentColor; }
 
-/* CH: the picked track's voice — TONE or DRUM, LEVEL, and a drum's TUNE and DECAY (greyed out for a tone) */
-.rc-arp-ch-mod .wbs-sels { --wbs-keys: 2; }
-.rc-arp-ch-mod .rc-arp-ch { color: hsl(var(--arp-hue, 0) 75% 60%); }
+/* TRACKS: the eight meters (micro POD-22 pairs) */
+.rc-arp-tracks { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; container-type: size; }
 
 .rc-arp-off .rc-arp-roll, .rc-arp-off .rc-arp-tracks, .rc-arp-off .rc-arp-ch-mod > .wbs-mod-grp { opacity: 0.35; pointer-events: none; }
