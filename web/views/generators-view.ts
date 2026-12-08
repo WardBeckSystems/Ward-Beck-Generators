@@ -63,16 +63,16 @@ const POD_KNOBS: PodKnob[] = [
   // LEVEL is the REF's on / off (user, 2026-12-08: "the red knob should be the on off switch"): OFF stops it, a level plays it
   { key: 'lvl', label: 'LEVEL (dBFS)', legends: LVLS.map((v) => (v <= -100 ? 'OFF' : `${v}`)), at: [26.77, 158], d: 13, cap: 'red',
     pos: (o) => Math.max(0, LVLS.indexOf(o.levelDb)), set: (i) => ({ levelDb: LVLS[i] }) },
-  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 80], d: 11, cap: 'black',
+  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 64], d: 11, cap: 'black',
     pos: (o) => Math.max(0, CHS.indexOf(o.channelMode as typeof CHS[number])), set: (i) => ({ channelMode: CHS[i] }) },
-  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 80], d: 11, cap: 'black', small: true,
+  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 64], d: 11, cap: 'black', small: true,
     pos: (o) => Math.max(0, BEEPS.findIndex(([b, p]) => b === (o.pps ? 0 : o.beep ?? 0) && p === (o.pps ?? 0))), set: (i) => ({ beep: BEEPS[i][0], pps: BEEPS[i][1] }) },
 ];
 const knobOf = (k: PodKnob): PanelKnob => ({
   kind: 'knob', key: k.key, label: k.label, at: k.at, d: k.d, cap: k.cap, small: k.small, min: 0, max: k.legends.length - 1, step: 1,
   ticks: k.legends.length, fmt: (v) => k.legends[Math.round(v)] ?? '', scale: k.legends.map((l, i) => [i, l] as [number, string]),
 });
-const LONLY_Y = 50;
+const LONLY_Y = 43;
 const POD_PANEL: Panel = {
   w: 53.54, top: 178, bottom: 34,
   items: [
@@ -82,8 +82,10 @@ const POD_PANEL: Panel = {
     { kind: 'text', at: [26.77, 132], s: 'FREQUENCY Hz', size: 2.3 },
     { kind: 'text', at: [14, 106.6], s: 'L', size: 2.3 },
     { kind: 'text', at: [39.54, 106.6], s: 'R', size: 2.3 },
-    { kind: 'text', at: [14, 94], s: 'CHANNEL', size: 2.3 },
-    { kind: 'text', at: [39.54, 94], s: 'BEEP', size: 2.3 },
+    // a small scope between FREQUENCY and CHANNEL / BEEP: the REF's own signal (user, 2026-12-08)
+    { kind: 'html', key: 'scope', at: [26.77, 90.5], w: 47 },
+    { kind: 'text', at: [14, 78], s: 'CHANNEL', size: 2.3 },
+    { kind: 'text', at: [39.54, 78], s: 'BEEP', size: 2.3 },
     { kind: 'wire', from: [11.5, LONLY_Y], to: [31.96, LONLY_Y] },
     { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [11.5, LONLY_Y], d: 8.4, colour: 'black' },
     { kind: 'text', at: [43, LONLY_Y], s: 'L ONLY', size: 2.3 },
@@ -245,7 +247,8 @@ export class GeneratorsView {
         this.podRoot.dataset.chins = '1';
         this.podRoot.addEventListener('click', (e) => { chinClick(e, podTapes); }, true);
       }
-      shownFrames(this.podRoot, () => draws.forEach((d) => d())); // lazy: only while the POD-33 is on screen
+      const scopes = [...this.podRoot.querySelectorAll<HTMLCanvasElement>('[data-pod-scope]')];
+      shownFrames(this.podRoot, () => { draws.forEach((d) => d()); scopes.forEach((c) => this.drawScope(c)); }); // lazy: only while the POD-33 is on screen
     } else vus.forEach((h) => h.remove());
     // The arpeggio in its own tab, in the same rack styling
     const arpPanel = this.container.querySelector('.rc-arp-panel');
@@ -279,7 +282,7 @@ export class GeneratorsView {
               <section class="wbs-mod rc-pod-out" data-pod-row="${n}">
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
-                <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${n}` }, POD_PANEL, podSettings({ ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) }))}</div>
+                <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${n}` }, POD_PANEL, podSettings({ ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) }), { scope: `<canvas class="rc-pod-scope" data-pod-scope="${n}" aria-label="REF ${n + 1} scope"></canvas>` })}</div>
               </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
         </div>
         </div>
@@ -426,6 +429,41 @@ ${this.arp.html()}
 
   /** Mirror router generator state onto buttons and LEDs. */
   /** REF n is on: the POD-33 runs and it is sending that output (one output plays at a time). */
+  /**
+   * A REF's scope (user, 2026-12-08: "a small oscilloscope animated to represent the signal … this can be a real scope"):
+   * the waveform the TAP makes from the REF's settings, L and R, triggered on L: its frequencies, level (full screen
+   * = -12 dBFS, louder clips at the edge), CHANNEL (L / R only, Ø = R inverted) and BEEP / PPS gaps on the clock.
+   */
+  private drawScope(c: HTMLCanvasElement): void {
+    const n = +c.dataset.podScope!, r = this.router, o = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
+    const dpr = window.devicePixelRatio || 1, w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!w || !h) return;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(80, 220, 140, 0.16)'; g.lineWidth = 1;
+    for (let i = 1; i < 8; i++) { const x = Math.round((w * i) / 8) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let i = 1; i < 4; i++) { const y = Math.round((h * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    const on = this.refOn(n) && !!o.freq && o.levelDb > -100;
+    const now = Date.now() / 1000;
+    const gap = o.pps ? (now * o.pps) % 1 >= Math.max(0.1, 0.01 * o.pps) : !!o.beep && (now * o.beep) % 1 >= 0.5;
+    const a = on ? Math.min(1, 10 ** ((o.levelDb + 12) / 20)) : 0;
+    const fL = o.freq || 1000, fR = o.freqR || fL, m = o.channelMode;
+    const aL = m === 'right' || gap ? 0 : a, aR = m === 'left' || (gap && !o.beepLeft) ? 0 : a * (m === 'invert' ? -1 : 1);
+    const span = 3 / Math.min(fL, fR); // three cycles of the lower tone across the screen
+    const trace = (amp: number, f: number, col: string, dy: number) => {
+      g.strokeStyle = col; g.lineWidth = 1.4 * dpr; g.shadowColor = col; g.shadowBlur = 4 * dpr; g.beginPath();
+      const pts = Math.max(120, w);
+      for (let i = 0; i <= pts; i++) {
+        const t = (i / pts) * span, y = h / 2 + dy - amp * Math.sin(2 * Math.PI * f * t) * (h / 2 - 2 * dpr);
+        if (i) g.lineTo((i / pts) * w, y); else g.moveTo(0, y);
+      }
+      g.stroke(); g.shadowBlur = 0;
+    };
+    trace(aR, fR, '#ffb347', 0);
+    trace(aL, fL, '#5dff9b', 0);
+  }
+
   private refOn(n: number): boolean {
     return !!this.router.pod33Engaged && (this.router.pod33Out ?? 0) === n;
   }
