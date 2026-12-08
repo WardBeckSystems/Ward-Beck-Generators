@@ -86,10 +86,11 @@ const POD_PANEL: Panel = {
     { kind: 'html', key: 'scope', at: [26.77, 90.5], w: 47 },
     { kind: 'text', at: [14, 78], s: 'CHANNEL', size: 2.3 },
     { kind: 'text', at: [39.54, 78], s: 'BEEP', size: 2.3 },
-    { kind: 'wire', from: [11.5, LONLY_Y], to: [31.96, LONLY_Y] },
-    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [11.5, LONLY_Y], d: 8.4, colour: 'black' },
-    { kind: 'text', at: [43, LONLY_Y], s: 'L ONLY', size: 2.3 },
-    { kind: 'led', label: 'BEEP L ONLY', at: [31.96, LONLY_Y], colour: 'red', when: ['lonly'] },
+    // L ONLY under BEEP (user, 2026-12-08: "this button should be below the beep button"), its lamp and name to its left
+    { kind: 'wire', from: [27, LONLY_Y], to: [39.54, LONLY_Y] },
+    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [39.54, LONLY_Y], d: 8.4, colour: 'black' },
+    { kind: 'text', at: [14, LONLY_Y], s: 'L ONLY', size: 2.3 },
+    { kind: 'led', label: 'BEEP L ONLY', at: [27, LONLY_Y], colour: 'red', when: ['lonly'] },
   ],
 };
 /** The tapes on the REF meters (REF 1 … 4 unless written over) */
