@@ -18,8 +18,7 @@ import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
-import { renderDotMatrix, dotPaths } from '../../../src/views/xtm/lib/dot-matrix';
-import { DM_GREEN, DM_GREEN_OFF, DM_RED, DM_RED_OFF, fitDots } from '../../../src/views/xtm/lib/dot-name';
+import { panelHtml, installKnobDefs, type Panel, type PanelKnob } from '../../../src/modules/insert-rack';
 
 const DAEMON = 'http://localhost:8467';
 
@@ -41,64 +40,56 @@ interface CbcStatus {
   flows?: Record<string, string>;
 }
 
-/* The POD-33's choices on red dot-matrix screens (user, 2026-12-05: "can we make these dot matrix … maybe one that is
-   a level meter … two twos of tones … be creative show movement"): each line is dot art beside a short dot label,
-   red, green when picked. While its REF plays, the picked line moves: waves scroll, the level meter sweeps up to its
-   level. The art is a 7-dot-high window ART dots wide, the label LBL letters (shortened to fit, never squeezed: dot matrix is a fixed width). */
-const ART = 10, LBL = 4, DPITCH = 6.2;
-type Lit = (x: number, y: number) => boolean;
-/** A sine across the art (period ART dots × `per`), `cyc` cycles, in rows y0…y1 (flip: upside down). */
-const sineRows = (cyc: number, y0: number, y1: number, flip = false): Lit => {
-  const mid = (y0 + y1) / 2, a = (y1 - y0) / 2;
-  return (x, y) => Math.round(mid - (flip ? -1 : 1) * a * Math.sin((x / ART) * cyc * 2 * Math.PI)) === y;
+/* The POD-33's REF module as a 400-series panel (user, 2026-12-07: "the frequency should be 2 knobs that select the
+   frequency like a selector knob … level should be a stepped potentiometer … beep … and channel … all silk
+   screened"; "look at the M464"): rotary switches with their positions silk-screened round them, as the M464's CUT
+   switches, and the L ONLY key on a wire to its lamp, as the M464's IN rows. Settings are positions on the knobs;
+   POD_KNOBS turns a position into the REF's config and back. */
+type PodCfg = Pod33Config;
+interface PodKnob { key: string; label: string; legends: string[]; at: [number, number]; d: number; cap: PanelKnob['cap']; small?: boolean;
+  /** the position a REF's config is at */ pos: (o: PodCfg) => number; /** the config a position sets */ set: (i: number, o: PodCfg) => Partial<PodCfg> }
+const HZ = [100, 400, 1000, 4000, 10000, 20000];
+const hzL = (v: number) => (v >= 1000 ? `${v / 1000}k` : `${v}`);
+const LVLS = [-100, -40, -24, -20, -18, -14, -12, 0];
+const CHS = ['stereo', 'left', 'right', 'invert'] as const;
+/** BEEP: steady, 1 … 4 beeps a second, then 1, 2 and 10 PPS (one or the other, never both) */
+const BEEPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 10]];
+const POD_KNOBS: PodKnob[] = [
+  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...HZ.map(hzL)], at: [14, 160], d: 11, cap: 'black',
+    pos: (o) => (o.freq ? HZ.indexOf(o.freq) + 1 : 0), set: (i, o) => ({ freq: i ? HZ[i - 1] : 0, freqR: i && o.freqR ? o.freqR : null }) },
+  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...HZ.map(hzL)], at: [39.54, 160], d: 11, cap: 'black',
+    pos: (o) => (o.freqR && o.freqR !== o.freq ? HZ.indexOf(o.freqR) + 1 : 0), set: (i, o) => ({ freqR: i && HZ[i - 1] !== o.freq ? HZ[i - 1] : null }) },
+  { key: 'lvl', label: 'LEVEL dBFS', legends: LVLS.map((v) => (v <= -100 ? 'OFF' : `${v}`)), at: [26.77, 120], d: 13, cap: 'red',
+    pos: (o) => Math.max(0, LVLS.indexOf(o.levelDb)), set: (i) => ({ levelDb: LVLS[i] }) },
+  { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 80], d: 11, cap: 'black',
+    pos: (o) => Math.max(0, CHS.indexOf(o.channelMode as typeof CHS[number])), set: (i) => ({ channelMode: CHS[i] }) },
+  { key: 'beep', label: 'BEEP', legends: ['OFF', '1', '2', '3', '4', '1P', '2P', '10P'], at: [39.54, 80], d: 11, cap: 'black', small: true,
+    pos: (o) => Math.max(0, BEEPS.findIndex(([b, p]) => b === (o.pps ? 0 : o.beep ?? 0) && p === (o.pps ?? 0))), set: (i) => ({ beep: BEEPS[i][0], pps: BEEPS[i][1] }) },
+];
+const knobOf = (k: PodKnob): PanelKnob => ({
+  kind: 'knob', key: k.key, label: k.label, at: k.at, d: k.d, cap: k.cap, small: k.small, min: 0, max: k.legends.length - 1, step: 1,
+  ticks: k.legends.length, fmt: (v) => k.legends[Math.round(v)] ?? '', scale: k.legends.map((l, i) => [i, l] as [number, string]),
+});
+const LONLY_Y = 50;
+const POD_PANEL: Panel = {
+  w: 53.54, top: 178, bottom: 34,
+  items: [
+    { kind: 'text', at: [26.77, 174], s: 'FREQUENCY Hz', size: 2.3 },
+    ...POD_KNOBS.map(knobOf),
+    { kind: 'text', at: [14, 148.6], s: 'L', size: 2.3 },
+    { kind: 'text', at: [39.54, 148.6], s: 'R', size: 2.3 },
+    { kind: 'text', at: [26.77, 106.4], s: 'dBFS', size: 2.3 },
+    { kind: 'text', at: [14, 94], s: 'CHANNEL', size: 2.3 },
+    { kind: 'text', at: [39.54, 94], s: 'BEEP', size: 2.3 },
+    { kind: 'wire', from: [11.5, LONLY_Y], to: [31.96, LONLY_Y] },
+    { kind: 'push', key: 'lonly', label: 'BEEP L ONLY', at: [11.5, LONLY_Y], d: 8.4, colour: 'black' },
+    { kind: 'text', at: [43, LONLY_Y], s: 'L ONLY', size: 2.3 },
+    { kind: 'led', label: 'BEEP L ONLY', at: [31.96, LONLY_Y], colour: 'red', when: ['lonly'] },
+  ],
 };
-const flatRow = (row: number): Lit => (_x, y) => y === row;
-const any = (...f: Lit[]): Lit => (x, y) => f.some((g) => g(x, y));
-/** Dots for a cycle count: 100 Hz one cycle across, 20 kHz five (as fine as 10 dots draw). */
-const dcyc = (hz: number) => Math.max(1, Math.min(5, Math.round(1 + Math.log2(hz / 100) * 0.6)));
-/** One screen: `lit` dot art (rolling: drawn twice so a scroll of ART dots loops) then the label. */
-function podScreen(lit: Lit, label: string, roll: boolean, extra = ''): string {
-  const one = (on: string, off: string, cls: string) => {
-    // one path per colour (dotPaths), not a circle a dot
-    let grid = '', lit1 = '';
-    for (let x = 0; x < ART; x++) for (let y = 0; y < 7; y++) {
-      grid += `M${x} ${y}h0`;
-      if (lit(x, y)) for (const k of roll ? [0, ART] : [0]) lit1 += `M${x + k} ${y}h0`;
-    }
-    grid = dotPaths({ [off]: grid }, 0.38);
-    const run = lit1 ? dotPaths({ [on]: lit1 }, 0.38) : '';
-    const tw = LBL * DPITCH - 1.2, w = ART + 0.6 + tw;
-    const txt = renderDotMatrix(fitDots(label, LBL).padStart(LBL), ART + 1.1, 0, 1, on, off);
-    return `<svg class="${cls}" viewBox="-0.8 -0.8 ${(w + 1.6).toFixed(1)} 7.6" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${grid}`
-      + `<svg x="-0.5" y="-0.5" width="${ART}" height="7" viewBox="-0.5 -0.5 ${ART} 7" overflow="hidden"><g class="${roll ? 'rc-ico-roll' : 'rc-dm-art'}" style="--roll:-${ART}px">${extra ? extra.replace(/\{ON\}/g, on).replace(/\{OFF\}/g, off) : run}</g></svg>${txt}</svg>`;
-  };
-  return one(DM_RED, DM_RED_OFF, 'dm-r') + one(DM_GREEN, DM_GREEN_OFF, 'dm-g');
-}
-const freqScreen = (v: string | number, label: string) => {
-  const [l, r] = String(v).split('/').map(Number);
-  if (!l) return podScreen(flatRow(3), 'OFF', false);
-  // two tones: two waves, L over R
-  const lit = r ? any(sineRows(dcyc(l), 0, 2), sineRows(dcyc(r), 4, 6)) : sineRows(dcyc(l), 0, 6);
-  return podScreen(lit, label.replace(/ ?Hz/, '').replace(/k/g, 'K'), true);
-};
-/** A level meter: a wedge of dot columns, lit up to the level (0 dBFS all ten, −60 none); OFF a cross. */
-const levelScreen = (db: number, label: string) => {
-  if (db <= -100) return podScreen((x, y) => { const d = Math.round((x / (ART - 1)) * 6); return d === y || d === 6 - y; }, 'OFF', false);
-  const n = Math.max(1, Math.round((ART * (db + 60)) / 60));
-  let cols = '';
-  for (let x = 0; x < n; x++) {
-    let dots = '';
-    for (let y = 6 - Math.round((x * 6) / (ART - 1)); y < 7; y++) dots += `M${x} ${y}h0`;
-    cols += `<g class="rc-lv-c" style="--i:${x}">${dotPaths({ '{ON}': dots }, 0.38)}</g>`;
-  }
-  return podScreen(() => false, label.split(' ')[0], false, cols);
-};
-/** L on the top rows, R below: a wave where the channel sounds, a flat line where it doesn't, R upside down for Ø. */
-const chScreen = (mode: string) => podScreen(any(
-  mode === 'right' ? flatRow(1) : sineRows(2, 0, 2),
-  mode === 'left' ? flatRow(5) : sineRows(2, 4, 6, mode === 'invert'),
-), ({ stereo: 'ST', left: 'L', right: 'R', invert: 'INV' } as Record<string, string>)[mode] ?? mode, true);
-const dmBtn = (art: string, label: string) => `<span class="dm-name" style="--dm-cols:6"><span class="dm-sr">${label}</span>${art}</span>`;
+/** A REF's panel settings: the knobs' positions and the L ONLY key. */
+const podSettings = (o: PodCfg): Record<string, number | boolean> =>
+  Object.fromEntries([...POD_KNOBS.map((k) => [k.key, k.pos(o)]), ['lonly', !!o.beepLeft]]);
 
 export class GeneratorsView {
   private unsubscribe?: () => void;
@@ -133,11 +124,13 @@ export class GeneratorsView {
     return this.podApi(el) ?? this.cbcApi(el) ?? this.bitSet.apiOf(el) ?? this.bitSet8.apiOf(el) ?? this.batch.apiOf(el) ?? this.arp.apiOf(el);
   }
 
-  /** A POD-33 REF key: the TAP plays one output at a time (POST /api/test_tone, as the Web Router's toneBody builds it). */
+  /** A POD-33 REF key or knob: the TAP plays one output at a time (POST /api/test_tone, as the Web Router's toneBody builds it). */
   private podApi(el: Element): ApiTarget | null {
     const h = el as HTMLElement, d = h.dataset;
-    if (h.tagName !== 'BUTTON' || (d.podOut === undefined && d.podPower === undefined) || !this.podRoot.contains(h)) return null;
-    const r = this.router, n = +(d.podPower ?? d.podOut!), on = this.refOn(n);
+    if (!this.podRoot.contains(h)) return null;
+    const ref = d.podPower ?? d.irMod?.match(/^POD(\d)$/)?.[1];
+    if (ref === undefined) return null;
+    const r = this.router, n = +ref, on = this.refOn(n);
     const o: Pod33Config = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
     const tone = (c: Pod33Config, restart: boolean) => ({ freq: c.freq, freq_r: c.freqR ?? null, level_db: c.levelDb, channel: c.channelMode,
       beep_hz: c.beep ?? 0, beep_left: !!c.beepLeft, pps: c.pps ?? 0, restart });
@@ -147,31 +140,14 @@ export class GeneratorsView {
       return { module, does, control: `REF ${n + 1}`, value: on ? 'playing' : 'off', range: 'on | off (restart: true plays it, false stops)', method: 'POST', path: '/api/test_tone',
         body: tone(o, !on), read: '/api/test_tone → active' };
     }
-    let control: string, value: string, range: string, field: string, patch: Partial<Pod33Config>;
-    if (d.podFreq !== undefined) {
-      const [fl, fr] = d.podFreq.split('/').map(Number);
-      [control, field, patch] = ['FREQUENCY', 'freq, freq_r', { freq: fl, freqR: fr ?? null }];
-      value = !o.freq ? 'silence' : o.freqR ? `${o.freq} / ${o.freqR} Hz` : `${o.freq} Hz`;
-      range = '100 | 400 | 1000 Hz · splits L/R 100/400, 1000/4000, 10000/20000 · 0 = silence';
-    } else if (d.podLvl !== undefined) {
-      [control, field, patch] = ['LEVEL', 'level_db', { levelDb: +d.podLvl }];
-      value = o.levelDb <= -100 ? 'off' : `${o.levelDb} dBFS`;
-      range = '0 | -12 | -14 | -18 | -20 | -24 | -40 dBFS · -100 = off';
-    } else if (d.podCh !== undefined) {
-      [control, field, patch] = ['CHANNEL', 'channel', { channelMode: d.podCh as Pod33Config['channelMode'] }];
-      [value, range] = [o.channelMode, 'stereo | left | right | invert (right 180°)'];
-    } else if (d.podBeep !== undefined) {
-      [control, field, patch] = ['BEEP', 'beep_hz', { beep: +d.podBeep, pps: 0 }];
-      [value, range] = [o.beep ? `${o.beep} a second` : 'steady', '0 (steady) | 1 | 2 | 3 | 4 beeps a second'];
-    } else if (d.podPps !== undefined) {
-      [control, field, patch] = ['PPS', 'pps', { pps: o.pps === +d.podPps ? 0 : +d.podPps, beep: 0 }];
-      [value, range] = [o.pps ? `${o.pps} PPS` : 'off', '0 | 1 | 2 | 10 pulses a second (10 ms of 400 Hz on the UTC second)'];
-    } else if (d.podBeepl !== undefined) {
-      [control, field, patch] = ['L ONLY', 'beep_left', { beepLeft: !o.beepLeft }];
-      [value, range] = [o.beepLeft ? 'left beeps' : 'both', 'true | false'];
-    } else return null;
+    const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
+    const key = d.irKey ?? '', k = POD_KNOBS.find((x) => x.key === key);
+    let control: string, value: string, range: string, patch: Partial<Pod33Config>;
+    if (k) [control, value, range, patch] = [k.label, k.legends[k.pos(o)], k.legends.join(' | '), {}];
+    else if (key === 'lonly') [control, value, range, patch] = ['L ONLY', o.beepLeft ? 'left beeps' : 'both', 'true | false', { beepLeft: !o.beepLeft }];
+    else return null;
     const body = tone({ ...o, ...patch }, true);
-    const read = `/api/test_tone → ${field}`;
+    const read = `/api/test_tone → ${FIELDS[key]}`;
     // a REF not playing: the page keeps it; the body is what POST /api/test_tone sends when it plays (posting it plays it)
     return on ? { module, does, control, value, range, method: 'POST', path: '/api/test_tone', body, read }
       : { module, does, control, value, range, method: 'LOCAL', path: `kept in the page for REF ${n + 1}; REF ${n + 1} on sends it: POST /api/test_tone`, body, read };
@@ -237,6 +213,7 @@ export class GeneratorsView {
   }
 
   build(): void {
+    installKnobDefs(); // the knobs' gradients, once in the document
     this.container.innerHTML = this.renderHtml();
     const cbcPanel = this.container.querySelector('.rc-cbc-studio-panel');
     // cbcHost null: the host has no CBC test tools (removed, not polled)
@@ -289,21 +266,7 @@ export class GeneratorsView {
               <section class="wbs-mod rc-pod-out" data-pod-row="${n}">
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
                 <button type="button" class="rc-pod-out-name" data-pod-power="${n}" title="REF ${n + 1} on / off">REF ${n + 1}</button>
-                <div class="wbs-quads rc-quads">
-                <div class="wbs-mod-grp" data-title="FREQUENCY"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} frequency">${([[100, '100 Hz'], [400, '400 Hz'], [1000, '1 kHz'], ['100/400', '100/400'], ['1000/4000', '1k/4k'], ['10000/20000', '10k/20k'], [0, 'Silence']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-freq="${v}" title="${String(v).includes('/') ? `Split: left ${l.split('/')[0]}, right ${l.split('/')[1]}` : l}">${dmBtn(freqScreen(v, l), l)}</button>`).join('')}</div></div>
-                <div class="wbs-mod-grp" data-title="LEVEL dBFS"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} level">${([[0, '0'], [-12, '-12'], [-14, '-14'], [-18, '-18 EBU'], [-20, '-20 SMPTE'], [-24, '-24'], [-40, '-40'], [-100, 'Off']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-lvl="${v}" title="${v <= -100 ? 'Off' : `${l} dBFS`}">${dmBtn(levelScreen(v, l), l)}</button>`).join('')}</div></div>
-                <div class="wbs-mod-grp" data-title="CHANNEL"><div class="wbs-sels wbs-sels-dm rc-pod-dm" role="group" aria-label="REF ${n + 1} channel">${([['stereo', 'Stereo'], ['left', 'Left'], ['right', 'Right'], ['invert', 'Ø 180°']] as const)
-                  .map(([v, l]) => `<button type="button" class="wbs-sel" data-pod-out="${n}" data-pod-ch="${v}" title="${v === 'invert' ? 'Phase invert 180° on the right channel' : l}">${dmBtn(chScreen(v), l)}</button>`).join('')}</div></div>
-                <div class="wbs-mod-grp" data-title="BEEP"><div class="wbs-toggles" role="group" aria-label="REF ${n + 1} beep">
-                  <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beep="0" title="Steady tone (up: no beeping)"><span>STEADY</span></button>
-                  <button type="button" class="wbs-toggle" data-pod-out="${n}" data-pod-beepl="1" title="Beep the left channel only (stereo ident)"><span>L ONLY</span></button></div>
-                  <div class="wbs-keys rc-beep-gang" style="--wbs-keys:4" role="radiogroup" aria-label="REF ${n + 1} beeps per second">${[1, 2, 3, 4].map((v) =>
-                    `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-beep="${v}" title="A beep every 1/${v} s, on the UTC second">${v}</button>`).join('')}</div>
-                  <div class="wbs-keys rc-beep-gang" style="--wbs-keys:3" role="radiogroup" aria-label="REF ${n + 1} pulses per second">${[1, 2, 10].map((v) =>
-                    `<button type="button" class="wbs-key" data-pod-out="${n}" data-pod-pps="${v}" title="${v} PPS: a 10 ms 400 Hz square pulse ${v} times a second, on the UTC second">${v} PPS</button>`).join('')}</div></div>
-                </div>
+                <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${n}` }, POD_PANEL, podSettings({ ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) }))}</div>
               </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
           <i class="wbs-spacer" aria-hidden="true"></i>
           <!-- the four REF meters on one output module, stacked REF 1 … 4; the REF modules keep only their keys,
@@ -355,17 +318,9 @@ ${this.arp.html()}
       if (d.podPower !== undefined) return this.toggleRef(+d.podPower);
       if (t.id === 'btnCbcPipeline') return this.toggleCbcPipeline();
       if (d.podRef !== undefined) return r.setPod33Config({ refClock: d.podRef as any });
-      const out = d.podOut !== undefined ? +d.podOut : r.pod33Out ?? 0;
+      const out = d.podOut !== undefined ? +d.podOut : d.irMod?.startsWith('POD') ? +d.irMod.slice(3) : r.pod33Out ?? 0;
       const setOut = (patch: any) => (r.setPod33Output ? r.setPod33Output(out, patch) : r.setPod33Config(patch));
-      if (d.podFreq !== undefined) {
-        const [fl, fr] = d.podFreq.split('/').map(Number);
-        return setOut({ freq: fl, freqR: fr ?? null });
-      }
-      if (d.podLvl !== undefined) return setOut({ levelDb: +d.podLvl });
-      if (d.podCh !== undefined) return setOut({ channelMode: d.podCh });
-      if (d.podBeep !== undefined) return setOut({ beep: +d.podBeep, pps: 0 });
-      if (d.podPps !== undefined) return setOut({ pps: (r.pod33Outputs?.[out] as any)?.pps === +d.podPps ? 0 : +d.podPps, beep: 0 });
-      if (d.podBeepl !== undefined) return setOut({ beepLeft: !(r.pod33Outputs?.[out] as any)?.beepLeft });
+      if (d.irKey === 'lonly' && d.irMod?.startsWith('POD')) return setOut({ beepLeft: !(r.pod33Outputs?.[out] as any)?.beepLeft });
       if (d.cbcLvl !== undefined) {
         const lvl = parseFloat(d.cbcLvl);
         this.cbcRoot.querySelectorAll('[data-cbc-lvl]').forEach((b) => b.classList.toggle('active', b === t));
@@ -373,6 +328,7 @@ ${this.arp.html()}
       }
     };
     roots.forEach((root) => root.addEventListener('click', onClick(root)));
+    this.attachKnobs(this.podRoot);
 
     const onPattern = (target: 'video' | 'audio') => (e: Event) =>
       this.post('/api/cbc/pattern', { target, pattern: (e.target as HTMLSelectElement).value });
@@ -480,6 +436,60 @@ ${this.arp.html()}
     r.setPod33(true); // an older host without per-output play: the POD-33 as one unit
   }
 
+  /** A knob at position i: its hand turned (300° of travel, as panelHtml draws it), its reading in the tooltip. */
+  private paintKnob(el: HTMLElement, k: PodKnob, i: number): void {
+    const a = -150 + (300 * i) / (k.legends.length - 1);
+    el.querySelectorAll('.ir-rot').forEach((g) => g.setAttribute('transform', `rotate(${a.toFixed(1)})`));
+    el.setAttribute('aria-valuenow', String(i));
+    el.setAttribute('aria-valuetext', k.legends[i]);
+    el.title = `${k.label} ${k.legends[i]}`;
+  }
+
+  /** A REF knob turned to position i (clamped): its REF's config from the position. */
+  private turnPod(el: HTMLElement, i: number): void {
+    const r = this.router, n = +el.dataset.irMod!.slice(3), k = POD_KNOBS.find((x) => x.key === el.dataset.irKey);
+    if (!k) return;
+    const o: Pod33Config = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
+    const v = Math.max(0, Math.min(k.legends.length - 1, Math.round(i)));
+    if (v === k.pos(o)) return;
+    const patch = k.set(v, o);
+    if (r.setPod33Output) r.setPod33Output(n, patch); else r.setPod33Config(patch);
+    this.paintKnob(el, k, v);
+  }
+
+  /** The REF knobs: drag up / down a position per 14 px, the wheel or the arrow keys a position at a time. */
+  private attachKnobs(root: HTMLElement): void {
+    const knobAt = (e: Event) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('.ir-pknob[data-ir-mod^="POD"]');
+      return el && root.contains(el) ? el : null;
+    };
+    const now = (el: HTMLElement) => +(el.getAttribute('aria-valuenow') ?? 0);
+    root.addEventListener('pointerdown', (e) => {
+      const el = knobAt(e);
+      if (!el) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      const y0 = e.clientY, start = now(el);
+      const move = (m: PointerEvent) => this.turnPod(el, start + (y0 - m.clientY) / 14);
+      el.addEventListener('pointermove', move);
+      const up = () => el.removeEventListener('pointermove', move);
+      el.addEventListener('pointerup', up, { once: true });
+      el.addEventListener('pointercancel', up, { once: true });
+    });
+    root.addEventListener('wheel', (e) => {
+      const el = knobAt(e);
+      if (!el) return;
+      e.preventDefault();
+      this.turnPod(el, now(el) + (e.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
+    root.addEventListener('keydown', (e) => {
+      const el = knobAt(e), d = ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+      if (!el || !d) return;
+      e.preventDefault();
+      this.turnPod(el, now(el) + d);
+    });
+  }
+
   private refresh(): void {
     const root = this.podRoot;
     const r = this.router;
@@ -494,26 +504,20 @@ ${this.arp.html()}
     const mark = (attr: string, match: (v: string) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!)));
     mark('data-pod-ref', (v) => v === pc.refClock);
-    // Each reference tone's own buttons light from its own settings
-    const outOf = (b: Element) => r.pod33Outputs?.[+(b.getAttribute('data-pod-out') ?? r.pod33Out ?? 0)] ?? pc;
-    const markOut = (attr: string, match: (v: string, o: { freq: number; levelDb: number; channelMode: string }) => boolean) =>
-      root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!, outOf(b))));
-    markOut('data-pod-freq', (v, o) => {
-      const [fl, fr] = v.split('/').map(Number);
-      return fl === o.freq && (fr ?? null) === ((o as any).freqR ?? null);
-    });
-    markOut('data-pod-lvl', (v, o) => +v === o.levelDb);
-    markOut('data-pod-ch', (v, o) => v === o.channelMode);
-    markOut('data-pod-beep', (v, o) => +v === ((o as any).beep ?? 0) && !(o as any).pps);
-    markOut('data-pod-pps', (v, o) => +v === ((o as any).pps ?? 0));
-    markOut('data-pod-beepl', (_v, o) => !!(o as any).beepLeft);
-    root.querySelectorAll('[data-pod-row]').forEach((row) =>
-      row.classList.toggle('playing', this.refOn(+row.getAttribute('data-pod-row')!)));
-    // A REF whose LEVEL is Off greys out the rest of its controls; the LEVEL keys stay lit to turn it back on
-    root.querySelectorAll('[data-pod-row]').forEach((row) => {
-      const o = r.pod33Outputs?.[+row.getAttribute('data-pod-row')!] ?? pc;
-      const off = o.levelDb <= -100;
-      row.querySelectorAll('.wbs-mod-grp').forEach((g) => g.classList.toggle('wbs-dim', off && !g.querySelector('[data-pod-lvl]')));
+    // Each REF's knobs and L ONLY key from its own settings (a knob being turned keeps the hand's place)
+    root.querySelectorAll<HTMLElement>('[data-pod-row]').forEach((row) => {
+      const n = +row.dataset.podRow!;
+      const o: Pod33Config = { ...pc, ...(r.pod33Outputs?.[n] ?? {}) };
+      row.classList.toggle('playing', this.refOn(n));
+      if (row.classList.contains('rc-pod-meter-row')) return;
+      POD_KNOBS.forEach((k) => {
+        const el = row.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${k.key}"]`);
+        if (el) this.paintKnob(el, k, k.pos(o));
+      });
+      row.querySelector('[data-ir-key="lonly"].ir-push')?.classList.toggle('active', !!o.beepLeft);
+      row.querySelector('.ir-led')?.classList.toggle('lit', !!o.beepLeft);
+      // a REF whose LEVEL is off: the rest of its panel dimmed, the LEVEL knob turns it back on
+      row.querySelectorAll('.ir-p:not([data-ir-key="lvl"])').forEach((p) => p.classList.toggle('rc-pod-dim', o.levelDb <= -100));
     });
     root.querySelectorAll('[data-pod-ref] .rc-led-dot').forEach((dot) =>
       dot.classList.toggle('lit-green', dot.parentElement?.getAttribute('data-pod-ref') === pc.refClock));
