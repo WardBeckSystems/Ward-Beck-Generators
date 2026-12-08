@@ -97,14 +97,8 @@ body .rc-pod-panel.wbs-rack {
 /* each tone an M498-faced module (discovery.css .dv-m498): WBS · screw · POD-33 across the top, screw at the foot */
 .rc-pod33-panel .rc-pod-out.dv-m498 { flex: 1 0 320px; width: auto; height: auto; min-height: 0; }
 .rc-pod-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-content: start; scrollbar-width: thin; }
-.rc-pod33-panel .rc-pod-out-name {
-  flex: none; align-self: center; cursor: pointer; padding: 3px 14px; border: 1px solid #8c897b; border-radius: 2px;
-  background: #ece9dc; color: #5d5b52; font: 800 0.85rem 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.12em;
-}
-/* if it glows it goes: POD-33 on lights every name, the tone on the router's output glows orange */
-.rc-pod33-panel .rc-pod-out-name.active { color: #111; background: #fff8e0; box-shadow: 0 0 8px rgba(234, 88, 12, 0.35); }
-.rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name { color: #ea580c; border-color: #ea580c; box-shadow: 0 0 10px rgba(234, 88, 12, 0.6); }
-.rc-pod33-panel .rc-pod-out.playing .rc-pod-out-name::after { content: none; }
+/* if it glows it goes: the REF playing glows orange round its meter (its LEVEL knob turned up is its on) */
+.rc-pod33-panel .rc-pod-out.playing .rc-pod-vu .wr-sq-meter { box-shadow: 0 0 10px rgba(234, 88, 12, 0.6); border-radius: 4px; }
 .rc-pod33-panel .rc-pod-grp::before { content: attr(data-title); display: block; margin: 0 0 4px; font: 700 0.62rem ui-monospace, monospace; letter-spacing: 1px; color: var(--rc-group-title, #ea580c); }
 .rc-pod33-panel .rc-pod-out .rc-btn-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
 .rc-pod33-panel .rc-pod-out .rc-btn-sel { min-width: 0; padding: 3px 2px; font-size: 0.62rem; white-space: nowrap; }
@@ -119,7 +113,7 @@ body .rc-pod-panel.wbs-rack {
 
 /* BEEP L ONLY: the M464's IN row (key, wire, lamp); a REF at LEVEL OFF dims the rest of its panel */
 .rc-pod-out .ir-p.rc-pod-dim { opacity: 0.4; }
-/* REF module: a tad wider; its panel (POD_PANEL in views/generators-view.ts) fits the room under the REF key */
+/* REF module: a tad wider; its panel (POD_PANEL in views/generators-view.ts) fits the room under its meter */
 .rc-pod33-panel .rc-pod-out.wbs-mod { --wbs-mod-w: 270px; --wbs-mod-max: 320px; }
 
 /* Spitters in quadrants: the kit's .wbs-quads (XTM css/components/wbs-modules.css) on the one row pitch */
@@ -134,17 +128,9 @@ body .rc-pod-panel.wbs-rack {
 .rc-batch-strip.live { box-shadow: inset 4px 0 0 #22c55e, inset 0 0 0 1px #22c55e; background: color-mix(in srgb, #22c55e 14%, transparent); }
 .rc-batch-strip.warn { box-shadow: inset 4px 0 0 #ea580c, inset 0 0 0 1px #ea580c; }
 /* REF module: the meter takes the height the groups leave (they keep the one row pitch), as wide as that allows */
-.rc-pod33-panel .rc-pod-out .wbs-mod-meter.rc-pod-vu { flex: 1 1 0; min-height: 48px; width: 90%; display: flex; justify-content: center; align-items: flex-start; }
-.rc-pod33-panel .rc-pod-vu .wr-theme-meters-wrap { width: auto !important; height: 100%; max-width: 100%; display: flex; justify-content: center; }
-.rc-pod33-panel .rc-pod-vu .wr-theme-meter-svg { width: auto; height: 100%; max-width: 100%; }
+.rc-pod33-panel .rc-pod-out .wbs-mod-meter.rc-pod-vu { flex: none; width: 90%; display: flex; justify-content: center; }
+.rc-pod33-panel .rc-pod-out .rc-pod-vu .wr-theme-meters-wrap { width: min(100%, 170px) !important; height: auto; }
 
-/* POD-33 OUTPUTS (user, 2026-12-03): the four REF meters on one module, stacked REF 1 … 4, as wide as a meter
-   a quarter of the bay high; the name lights while its REF plays (if it glows it goes) */
-.rc-pod33-panel .wbs-mod.rc-pod-meters { flex: 0 0 auto; width: auto; max-width: none; aspect-ratio: 0.62; gap: 2px; }
-.rc-pod-meters .rc-pod-meter-row { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.rc-pod-meters .rc-pod-meter-name { flex: none; font: 800 0.6rem 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.08em; color: var(--wbs-ink, #e6eaee); opacity: 0.6; }
-.rc-pod-meters .rc-pod-meter-row.playing .rc-pod-meter-name { opacity: 1; color: #ea580c; text-shadow: 0 0 6px rgba(234, 88, 12, 0.6); }
-.rc-pod-meters .wbs-mod-meter.rc-pod-vu { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
 /* a spitter's meter on top of its module (quads.ts spitterMeter): a micro POD-22 bar per channel */
 .bs-set-meter { display: contents; }
 .bs-meter { display: flex; gap: 2px; justify-content: center; height: 52px; padding: 2px 3px; box-sizing: border-box; margin-bottom: 4px; background: #08090b; border-radius: 2px; }

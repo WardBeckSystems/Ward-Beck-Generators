@@ -18,6 +18,7 @@ import { ArpeggioPanel, type MeterRackFactory } from './arpeggio-panel';
 import type { Pod33Config } from '../sources/pod33-generator';
 import { registerApiHover, type ApiTarget } from '../../../src/app/api-hover';
 import { shownEvery, shownFrames } from '../../../src/modules/visible-loop';
+import { chinClick, chinHtml, tapeStore } from '../../../src/modules/masking-tape';
 import { panelHtml, installKnobDefs, type Panel, type PanelKnob } from '../../../src/modules/insert-rack';
 
 const DAEMON = 'http://localhost:8467';
@@ -55,11 +56,12 @@ const CHS = ['stereo', 'left', 'right', 'invert'] as const;
 /** BEEP: steady, 1 … 4 beeps a second, then 1, 2 and 10 PPS (one or the other, never both) */
 const BEEPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [0, 2], [0, 10]];
 const POD_KNOBS: PodKnob[] = [
-  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...HZ.map(hzL)], at: [14, 160], d: 11, cap: 'black',
+  { key: 'fl', label: 'FREQUENCY L', legends: ['OFF', ...HZ.map(hzL)], at: [14, 118], d: 11, cap: 'black',
     pos: (o) => (o.freq ? HZ.indexOf(o.freq) + 1 : 0), set: (i, o) => ({ freq: i ? HZ[i - 1] : 0, freqR: i && o.freqR ? o.freqR : null }) },
-  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...HZ.map(hzL)], at: [39.54, 160], d: 11, cap: 'black',
+  { key: 'fr', label: 'FREQUENCY R', legends: ['L', ...HZ.map(hzL)], at: [39.54, 118], d: 11, cap: 'black',
     pos: (o) => (o.freqR && o.freqR !== o.freq ? HZ.indexOf(o.freqR) + 1 : 0), set: (i, o) => ({ freqR: i && HZ[i - 1] !== o.freq ? HZ[i - 1] : null }) },
-  { key: 'lvl', label: 'LEVEL dBFS', legends: LVLS.map((v) => (v <= -100 ? 'OFF' : `${v}`)), at: [26.77, 120], d: 13, cap: 'red',
+  // LEVEL is the REF's on / off (user, 2026-12-08: "the red knob should be the on off switch"): OFF stops it, a level plays it
+  { key: 'lvl', label: 'LEVEL (dBFS)', legends: LVLS.map((v) => (v <= -100 ? 'OFF' : `${v}`)), at: [26.77, 158], d: 13, cap: 'red',
     pos: (o) => Math.max(0, LVLS.indexOf(o.levelDb)), set: (i) => ({ levelDb: LVLS[i] }) },
   { key: 'ch', label: 'CHANNEL', legends: ['ST', 'L', 'R', 'Ø'], at: [14, 80], d: 11, cap: 'black',
     pos: (o) => Math.max(0, CHS.indexOf(o.channelMode as typeof CHS[number])), set: (i) => ({ channelMode: CHS[i] }) },
@@ -74,11 +76,12 @@ const LONLY_Y = 50;
 const POD_PANEL: Panel = {
   w: 53.54, top: 178, bottom: 34,
   items: [
-    { kind: 'text', at: [26.77, 174], s: 'FREQUENCY Hz', size: 2.3 },
+    // the meter on top (the module's), then LEVEL, FREQUENCY, CHANNEL / BEEP, L ONLY (user, 2026-12-08)
     ...POD_KNOBS.map(knobOf),
-    { kind: 'text', at: [14, 148.6], s: 'L', size: 2.3 },
-    { kind: 'text', at: [39.54, 148.6], s: 'R', size: 2.3 },
-    { kind: 'text', at: [26.77, 106.4], s: 'dBFS', size: 2.3 },
+    { kind: 'text', at: [26.77, 144.4], s: 'LEVEL (dBFS)', size: 2.3 },
+    { kind: 'text', at: [26.77, 132], s: 'FREQUENCY Hz', size: 2.3 },
+    { kind: 'text', at: [14, 106.6], s: 'L', size: 2.3 },
+    { kind: 'text', at: [39.54, 106.6], s: 'R', size: 2.3 },
     { kind: 'text', at: [14, 94], s: 'CHANNEL', size: 2.3 },
     { kind: 'text', at: [39.54, 94], s: 'BEEP', size: 2.3 },
     { kind: 'wire', from: [11.5, LONLY_Y], to: [31.96, LONLY_Y] },
@@ -87,6 +90,8 @@ const POD_PANEL: Panel = {
     { kind: 'led', label: 'BEEP L ONLY', at: [31.96, LONLY_Y], colour: 'red', when: ['lonly'] },
   ],
 };
+/** The tapes on the REF meters (REF 1 … 4 unless written over) */
+const podTapes = tapeStore('xtm.pod33');
 /** A REF's panel settings: the knobs' positions and the L ONLY key. */
 const podSettings = (o: PodCfg): Record<string, number | boolean> =>
   Object.fromEntries([...POD_KNOBS.map((k) => [k.key, k.pos(o)]), ['lonly', !!o.beepLeft]]);
@@ -128,7 +133,7 @@ export class GeneratorsView {
   private podApi(el: Element): ApiTarget | null {
     const h = el as HTMLElement, d = h.dataset;
     if (!this.podRoot.contains(h)) return null;
-    const ref = d.podPower ?? d.irMod?.match(/^POD(\d)$/)?.[1];
+    const ref = d.irMod?.match(/^POD(\d)$/)?.[1];
     if (ref === undefined) return null;
     const r = this.router, n = +ref, on = this.refOn(n);
     const o: Pod33Config = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
@@ -136,14 +141,10 @@ export class GeneratorsView {
       beep_hz: c.beep ?? 0, beep_left: !!c.beepLeft, pps: c.pps ?? 0, restart });
     const module = `POD-33 Reference Tone · REF ${n + 1}`;
     const does = 'Four reference tones to line up to the loudness standards; one plays at a time, on the Audio Tap (wbs-flow-ref-tone)';
-    if (d.podPower !== undefined) {
-      return { module, does, control: `REF ${n + 1}`, value: on ? 'playing' : 'off', range: 'on | off (restart: true plays it, false stops)', method: 'POST', path: '/api/test_tone',
-        body: tone(o, !on), read: '/api/test_tone → active' };
-    }
     const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
     const key = d.irKey ?? '', k = POD_KNOBS.find((x) => x.key === key);
     let control: string, value: string, range: string, patch: Partial<Pod33Config>;
-    if (k) [control, value, range, patch] = [k.label, k.legends[k.pos(o)], k.legends.join(' | '), {}];
+    if (k) [control, value, range, patch] = [k.label, k.legends[k.pos(o)], `${k.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
     else if (key === 'lonly') [control, value, range, patch] = ['L ONLY', o.beepLeft ? 'left beeps' : 'both', 'true | false', { beepLeft: !o.beepLeft }];
     else return null;
     const body = tone({ ...o, ...patch }, true);
@@ -231,7 +232,19 @@ export class GeneratorsView {
     // A stereo VU on each reference tone, from the host (the router's meter for that tone)
     const vus = [...(this.podRoot.querySelectorAll<HTMLElement>('[data-pod-vu]'))];
     if (this.podMeter && vus.length) {
-      const draws = vus.map((h) => this.podMeter!(h, +h.dataset.podVu!));
+      const draws = vus.map((h) => {
+        const n = +h.dataset.podVu!, draw = this.podMeter!(h, n);
+        // REF n on masking tape on the black of its meter (a click writes on it)
+        return () => {
+          draw();
+          const m = h.querySelector('.wr-sq-meter');
+          if (m && !m.querySelector('[data-chin]')) m.insertAdjacentHTML('beforeend', chinHtml(podTapes, `ref${n}`, `REF ${n + 1}`, 'wr-sq-tag'));
+        };
+      });
+      if (!this.podRoot.dataset.chins) {
+        this.podRoot.dataset.chins = '1';
+        this.podRoot.addEventListener('click', (e) => { chinClick(e, podTapes); }, true);
+      }
       shownFrames(this.podRoot, () => draws.forEach((d) => d())); // lazy: only while the POD-33 is on screen
     } else vus.forEach((h) => h.remove());
     // The arpeggio in its own tab, in the same rack styling
@@ -260,21 +273,14 @@ export class GeneratorsView {
         <div class="routing-aux-panels">
         <!-- POD-33 REFERENCE TONE GENERATOR -->
         <div class="rc-pod33-panel wbs-bay" aria-label="POD-33 reference tones">
-          <!-- Only modules (the global WBS module kit): four narrow M451-style REF modules, the meter on top,
-               the REF name the power key (lit = POD-33 on), then latching keys -->
+          <!-- Only modules (the global WBS module kit): four REF modules, each its meter on top (REF n on masking tape
+               on the meter's black), then LEVEL (its on / off), FREQUENCY, CHANNEL / BEEP, L ONLY (user, 2026-12-08) -->
           ${[0, 1, 2, 3].map((n) => `
               <section class="wbs-mod rc-pod-out" data-pod-row="${n}">
                 <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">REFERENCE TONE</div>
-                <button type="button" class="rc-pod-out-name" data-pod-power="${n}" title="REF ${n + 1} on / off">REF ${n + 1}</button>
+                <div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div>
                 <div class="wbs-mod-grp ir-panel-grp">${panelHtml({ id: `POD${n}` }, POD_PANEL, podSettings({ ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) }))}</div>
               </section>`).join('<i class="wbs-spacer" aria-hidden="true"></i>')}
-          <i class="wbs-spacer" aria-hidden="true"></i>
-          <!-- the four REF meters on one output module, stacked REF 1 … 4; the REF modules keep only their keys,
-               spread over the room the meters left (user, 2026-12-03) -->
-          <section class="wbs-mod rc-pod-meters" aria-label="POD-33 output meters">
-            <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>POD-33</span></div><div class="wbs-mod-does">OUTPUTS</div>
-            ${[0, 1, 2, 3].map((n) => `<div class="rc-pod-meter-row" data-pod-row="${n}"><span class="rc-pod-meter-name">REF ${n + 1}</span><div class="wbs-mod-meter rc-pod-vu" data-pod-vu="${n}"></div></div>`).join('')}
-          </section>
         </div>
         </div>
 
@@ -315,7 +321,6 @@ ${this.arp.html()}
       if (!t || !root.contains(t)) return;
       const d = t.dataset;
       if (t.id === 'btnTogglePod33') return r.setPod33(!r.pod33Engaged);
-      if (d.podPower !== undefined) return this.toggleRef(+d.podPower);
       if (t.id === 'btnCbcPipeline') return this.toggleCbcPipeline();
       if (d.podRef !== undefined) return r.setPod33Config({ refClock: d.podRef as any });
       const out = d.podOut !== undefined ? +d.podOut : d.irMod?.startsWith('POD') ? +d.irMod.slice(3) : r.pod33Out ?? 0;
@@ -426,8 +431,8 @@ ${this.arp.html()}
   }
 
   /**
-   * REF n's own key (user, 2026-12-03: "REF 1 turns on 2 3 4", "turning on 2 turns on 1"): it plays that
-   * output, and only its key lights; pressed again while it plays, the POD-33 stops.
+   * REF n on / off from its LEVEL knob (user, 2026-12-03: "REF 1 turns on 2 3 4"; 2026-12-08: the red knob is the
+   * on / off): it plays that output, only its module glows; again while it plays, the POD-33 stops.
    */
   private toggleRef(n: number): void {
     const r = this.router;
@@ -455,6 +460,11 @@ ${this.arp.html()}
     const patch = k.set(v, o);
     if (r.setPod33Output) r.setPod33Output(n, patch); else r.setPod33Config(patch);
     this.paintKnob(el, k, v);
+    // LEVEL is the on / off: OFF stops this REF, a level plays it (one REF plays at a time)
+    if (k.key === 'lvl') {
+      if (!v && this.refOn(n)) r.setPod33(false);
+      else if (v && !this.refOn(n)) this.toggleRef(n);
+    }
   }
 
   /** The REF knobs: drag up / down a position per 14 px, the wheel or the arrow keys a position at a time. */
@@ -500,7 +510,6 @@ ${this.arp.html()}
       pod.classList.toggle('active', r.pod33Engaged);
       pod.textContent = r.pod33Engaged ? '● POD-33 ACTIVE' : '○ ACTIVATE POD-33';
     }
-    root.querySelectorAll('[data-pod-power]').forEach((b) => b.classList.toggle('active', this.refOn(+b.getAttribute('data-pod-power')!)));
     const mark = (attr: string, match: (v: string) => boolean) =>
       root.querySelectorAll(`[${attr}]`).forEach((b) => b.classList.toggle('active', match(b.getAttribute(attr)!)));
     mark('data-pod-ref', (v) => v === pc.refClock);
@@ -509,7 +518,6 @@ ${this.arp.html()}
       const n = +row.dataset.podRow!;
       const o: Pod33Config = { ...pc, ...(r.pod33Outputs?.[n] ?? {}) };
       row.classList.toggle('playing', this.refOn(n));
-      if (row.classList.contains('rc-pod-meter-row')) return;
       POD_KNOBS.forEach((k) => {
         const el = row.querySelector<HTMLElement>(`.ir-pknob[data-ir-key="${k.key}"]`);
         if (el) this.paintKnob(el, k, k.pos(o));
