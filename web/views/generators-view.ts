@@ -143,14 +143,14 @@ export class GeneratorsView {
     const tone = (c: Pod33Config, restart: boolean) => ({ freq: c.freq, freq_r: c.freqR ?? null, level_db: c.levelDb, channel: c.channelMode,
       beep_hz: c.beep ?? 0, beep_left: !!c.beepLeft, pps: c.pps ?? 0, restart });
     const module = `POD-33 Reference Tone · REF ${n + 1}`;
-    const does = 'Four reference tones to line up to the loudness standards; one plays at a time, on the Audio Tap (wbs-flow-ref-tone)';
+    const does = 'Four reference tones to line up to the loudness standards, each its own generator on the Audio Tap (wbs-flow-ref-tone, -2, -3, -4)';
     const FIELDS: Record<string, string> = { fl: 'freq', fr: 'freq_r', lvl: 'level_db', ch: 'channel', beep: 'beep_hz, pps', lonly: 'beep_left' };
     const key = d.irKey ?? '', k = POD_KNOBS.find((x) => x.key === key);
     let control: string, value: string, range: string, patch: Partial<Pod33Config>;
     if (k) [control, value, range, patch] = [k.label, k.legends[k.pos(o)], `${k.legends.join(' | ')}${key === 'lvl' ? ' (OFF stops this REF, a level plays it)' : ''}`, {}];
     else if (key === 'lonly') [control, value, range, patch] = ['L ONLY', o.beepLeft ? 'left beeps' : 'both', 'true | false', { beepLeft: !o.beepLeft }];
     else return null;
-    const body = tone({ ...o, ...patch }, true);
+    const body = { ref: n, ...tone({ ...o, ...patch }, true) };
     const read = `/api/test_tone → ${FIELDS[key]}`;
     // a REF not playing: the page keeps it; the body is what POST /api/test_tone sends when it plays (posting it plays it)
     return on ? { module, does, control, value, range, method: 'POST', path: '/api/test_tone', body, read }
@@ -466,7 +466,10 @@ ${this.arp.html()}
   }
 
   private refOn(n: number): boolean {
-    return !!this.router.pod33Engaged && (this.router.pod33Out ?? 0) === n;
+    const r = this.router;
+    // each REF its own generator (user, 2026-12-09: "none of these should work in partnership with one another")
+    if (r.pod33On) return !!r.pod33On[n];
+    return !!r.pod33Engaged && (r.pod33Out ?? 0) === n;
   }
 
   /**
@@ -475,6 +478,7 @@ ${this.arp.html()}
    */
   private toggleRef(n: number): void {
     const r = this.router;
+    if (r.setPod33Ref) return r.setPod33Ref(n, !this.refOn(n));
     if (this.refOn(n)) return r.setPod33(false);
     if (r.playPod33Output) return r.playPod33Output(n);
     r.setPod33(true); // an older host without per-output play: the POD-33 as one unit
@@ -501,7 +505,7 @@ ${this.arp.html()}
     this.paintKnob(el, k, v);
     // LEVEL is the on / off: OFF stops this REF, a level plays it (one REF plays at a time)
     if (k.key === 'lvl') {
-      if (!v && this.refOn(n)) r.setPod33(false);
+      if (!v && this.refOn(n)) { if (r.setPod33Ref) r.setPod33Ref(n, false); else r.setPod33(false); }
       else if (v && !this.refOn(n)) this.toggleRef(n);
     }
   }

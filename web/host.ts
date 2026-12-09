@@ -33,6 +33,9 @@ export interface GeneratorRouter {
   /** Play output n: it becomes the one the POD-33 sends, and the POD-33 runs (optional for older hosts). */
   playPod33Output?(n: number): void;
   pod33Engaged: boolean;
+  /** Each REF on or off by itself (optional for older hosts: then one plays at a time). */
+  pod33On?: boolean[];
+  setPod33Ref?(n: number, on: boolean): void;
   bitBuddyConfig: BitBuddyConfig;
   bitBuddyEngaged: boolean;
   readonly extRefLocked: boolean;
