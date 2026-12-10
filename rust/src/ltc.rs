@@ -111,8 +111,49 @@ pub fn group(nominal: u64) -> u32 {
     if nominal <= 30 { 1 } else if nominal % 30 == 0 { (nominal / 30) as u32 } else { (nominal / 25) as u32 }
 }
 
-/// The 80 bits of a word (bit 0 first).
+/// The 80 bits of a word (bit 0 first), user bits empty.
 pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
+    word_ub(r, tc, &UserBits::NONE)
+}
+
+/// What rides in a word beside the time: the eight user-bit groups (group 1 first, a nibble each) and the binary group
+/// flags BGF0 / BGF1 / BGF2 (ST 12-1: bits 43 / 58 / 59 at 24 / 30 fps, 27 / 58 / 43 at 25; not carried at the high
+/// rates, whose bits 27 / 43 count the frame in its group).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct UserBits {
+    pub groups: [u8; 8],
+    pub bgf: [bool; 3],
+}
+
+impl UserBits {
+    pub const NONE: UserBits = UserBits { groups: [0; 8], bgf: [false; 3] };
+
+    /// SMPTE ST 309 date and time zone (YYMMDD form): groups 1-2 the day, 3-4 the month, 5-6 the year (units first),
+    /// 7-8 the zone code, BGF2 set (BGF0 clear) to say so. `zone_min` east of UTC; whole hours have their codes
+    /// (00 UTC, 01 … 12 = UTC-1 … -12, 13 = +13, 14 … 25 = +12 … +1, in BCD), anything else 39 (undefined).
+    pub fn st309(year: u32, month: u32, day: u32, zone_min: i32) -> UserBits {
+        let code: u8 = if zone_min % 60 != 0 {
+            0x39
+        } else {
+            let h = zone_min / 60;
+            let n = match h { 0 => 0, -12..=-1 => -h, 13 => 13, 1..=12 => 26 - h, _ => -1 };
+            if n < 0 { 0x39 } else { ((n / 10) << 4 | n % 10) as u8 }
+        };
+        let (y, m, d) = (year % 100, month, day);
+        UserBits {
+            groups: [(d % 10) as u8, (d / 10) as u8, (m % 10) as u8, (m / 10) as u8, (y % 10) as u8, (y / 10) as u8, code & 0xF, code >> 4],
+            bgf: [false, false, true],
+        }
+    }
+
+    /// The groups as hex, group 1 first (as `Word::user` reads them).
+    pub fn hex(&self) -> String {
+        self.groups.iter().map(|g| format!("{:X}", g & 0xF)).collect()
+    }
+}
+
+/// The 80 bits of a word (bit 0 first) carrying `ub`.
+pub fn word_ub(r: &Rate, tc: Tc, ub: &UserBits) -> [bool; 80] {
     let g = group(r.nominal());
     let sub = tc.f % g;
     let tc = Tc { f: tc.f / g, ..tc };
@@ -126,7 +167,16 @@ pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
     put(40, 3, tc.m / 10);
     put(48, 4, tc.h % 10);
     put(56, 2, tc.h / 10);
+    for (i, v) in ub.groups.iter().enumerate() {
+        put(4 + 8 * i, 4, *v as u32 & 0xF);
+    }
     b[10] = r.drop;
+    if g == 1 {
+        let (f0, f2) = if r.nominal() == 25 { (27, 43) } else { (43, 59) };
+        b[f0] = ub.bgf[0];
+        b[58] = ub.bgf[1];
+        b[f2] = ub.bgf[2];
+    }
     if g > 1 {
         b[27] = sub & 1 == 1;
         b[43] = sub & 2 == 2;
@@ -136,6 +186,7 @@ pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
         b[64 + i] = *v == 1;
     }
     let corr = if r.nominal() % 25 == 0 || g > 1 { 59 } else { 27 };
+    b[corr] = false;
     let ones = b.iter().filter(|x| **x).count();
     b[corr] = ones % 2 == 1; // an even number of ones (and of zeros) in the word
     b
@@ -144,6 +195,8 @@ pub fn word(r: &Rate, tc: Tc) -> [bool; 80] {
 /// One generator's sample source: rate, PCM rate, and the frame it last built (a word is built once per frame).
 pub struct Ltc {
     pub rate: Rate,
+    /// the user bits every word carries (`set_user`)
+    user: UserBits,
     pub sample_rate: u64,
     frame: u64,
     bits: [bool; 80],
@@ -153,14 +206,14 @@ pub struct Ltc {
 
 impl Ltc {
     pub fn new(rate: Rate, sample_rate: u32) -> Self {
-        let mut l = Ltc { rate, sample_rate: sample_rate as u64, frame: u64::MAX, bits: [false; 80], starts: [false; 80] };
+        let mut l = Ltc { rate, user: UserBits::NONE, sample_rate: sample_rate as u64, frame: u64::MAX, bits: [false; 80], starts: [false; 80] };
         l.build(0);
         l
     }
 
     fn build(&mut self, frame: u64) {
         self.frame = frame;
-        self.bits = word(&self.rate, label(&self.rate, frame));
+        self.bits = word_ub(&self.rate, label(&self.rate, frame), &self.user);
         let mut lvl = false;
         for i in 0..80 {
             lvl = !lvl; // the cell's opening transition
@@ -168,6 +221,15 @@ impl Ltc {
             if self.bits[i] {
                 lvl = !lvl;
             }
+        }
+    }
+
+    /// The user bits from the next word on (the word in hand built again when they change).
+    pub fn set_user(&mut self, ub: UserBits) {
+        if ub != self.user {
+            self.user = ub;
+            let f = self.frame;
+            self.build(f);
         }
     }
 
@@ -364,6 +426,23 @@ pub fn rate_of(max_frame: u32, drop: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn st309_user_bits() {
+        let ub = UserBits::st309(2026, 12, 10, -5 * 60);
+        assert_eq!(ub.hex(), "01216250", "day 10, month 12, year 26, zone 05 (UTC-5)");
+        assert_eq!(UserBits::st309(2026, 1, 2, 60).hex(), "20106252", "UTC+1 = 25");
+        assert_eq!(UserBits::st309(2026, 1, 2, 330).hex(), "20106293", "half hours undefined (39)");
+        for key in ["24", "25", "29df", "30"] {
+            let rt = r(key);
+            let b = word_ub(&rt, Tc { h: 1, m: 2, s: 3, f: 4 }, &ub);
+            let w = Word::of(&b, 0, 1);
+            assert_eq!(w.user, "01216250", "{key}: the groups read back");
+            assert!(w.parity_ok, "{key}: still an even word");
+            let (f0, f2) = if key == "25" { (27, 43) } else { (43, 59) };
+            assert!(b[f2] && !b[f0], "{key}: BGF2 set, BGF0 clear");
+        }
+    }
 
     fn r(key: &str) -> Rate {
         *RATES.iter().find(|r| r.key == key).unwrap()
