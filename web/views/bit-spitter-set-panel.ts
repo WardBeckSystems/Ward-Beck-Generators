@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
  * ABS-1 Audio Bit Spitter set: the Bit Spitter's own flows, 1, 2, 4, 8 and 16 channels
  * (wbs-flow-bit-spitter-<n>), each with its own AES67 transmitter (groups .11 … .15).

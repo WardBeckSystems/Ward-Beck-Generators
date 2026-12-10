@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
  * ABS-1 ×4 Bit Spitter, 8 channels: four ABS-1 pairs side by side, one per AES pair
  * (AES 1/2, 3/4, 5/6, 7/8). Each pair is its own SpitterSynth with its own source, level,

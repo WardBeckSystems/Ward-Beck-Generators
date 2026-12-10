@@ -3,7 +3,7 @@
   "version": "2.2.6",
   "private": true,
   "description": "Ward-Beck Systems generators: POD-33 tones, ABB-1 Bit Buddy / ABP-1 Bit Spitter, test signals (browser + Rust).",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "web/index.ts",
   "exports": {
