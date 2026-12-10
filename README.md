@@ -60,4 +60,6 @@ No I/O: the Tap owns the rings.
 - [XTM.WBSps.ca](https://xtm.wbsps.ca): submodule `Generators.WBSps.ca/`
 - [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap): submodule `Generators/`
 
+Test procedure and link check: [TEST.md](TEST.md).
+
 Copyright © 2026 Ward-Beck Systems (Ward-Beck.ca). All rights reserved.

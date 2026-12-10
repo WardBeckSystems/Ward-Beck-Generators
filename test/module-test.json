@@ -1,0 +1,14 @@
+{
+  "views": [
+    {"view": "reftones", "models": ["POD-33"], "minModules": 5},
+    {"view": "generators", "minModules": 8, "models": ["ABS-1", "ABS-2", "ABS-16", "ABF-1"]},
+    {"view": "arpeggio", "minModules": 10, "selectors": {".rc-arp-roll": 8}}
+  ],
+  "rust": {"manifest": "Generators/rust/Cargo.toml"},
+  "api": [
+    {"path": "/api/bitbuddy", "keys": ["active", "config"]},
+    {"path": "/api/bitspitters", "keys": ["sizes", "spitters"]},
+    {"path": "/api/batch", "keys": ["active", "flows"]},
+    {"path": "/api/arpeggio", "keys": ["bpm", "tracks", "flow_id"]}
+  ]
+}
