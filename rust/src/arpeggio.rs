@@ -1,4 +1,4 @@
-// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! ABS-1 Bit Spitter arpeggio: an 8-channel song. Each channel is one track, a keyboard
 //! note roll 4 bars long (64 sixteenth steps) and 4 octaves high (48 semitones from
 //! `base_midi`), like a miniature Pro Tools MIDI editor. A song can be written note by

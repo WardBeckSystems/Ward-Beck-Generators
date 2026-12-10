@@ -1,4 +1,4 @@
-// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! Ward-Beck generators, daemon side: the sample math behind the TAP's MXL generator
 //! flows (POD-33 1 kHz tone, ABP-1 walking 1s) and the Test Signals grains (sine,
 //! pink noise, sweep, PRBS-15 Bit Buddy, silence). No I/O: callers own the rings.
