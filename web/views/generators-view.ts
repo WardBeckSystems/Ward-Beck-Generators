@@ -435,9 +435,15 @@ ${this.arp.html()}
    * the waveform the TAP makes from the REF's settings, L and R, triggered on L: its frequencies, level (full screen
    * = -12 dBFS, louder clips at the edge), CHANNEL (L / R only, Ø = R inverted) and BEEP / PPS gaps on the clock.
    */
+  /** each scope's size as its ResizeObserver last said (a clientWidth read each frame forced a layout each frame:
+   *  XTM#70, a trace 2026-12-11) */
+  private scopeSize = new WeakMap<HTMLCanvasElement, [number, number]>();
+  private scopeRo = new ResizeObserver((es) => es.forEach((e) => this.scopeSize.set(e.target as HTMLCanvasElement, [e.contentRect.width, e.contentRect.height])));
   private drawScope(c: HTMLCanvasElement): void {
     const n = +c.dataset.podScope!, r = this.router, o = { ...r.pod33Config, ...(r.pod33Outputs?.[n] ?? {}) };
-    const dpr = window.devicePixelRatio || 1, w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    const size = this.scopeSize.get(c);
+    if (!size) { this.scopeSize.set(c, [0, 0]); this.scopeRo.observe(c); return; }
+    const dpr = window.devicePixelRatio || 1, w = Math.round(size[0] * dpr), h = Math.round(size[1] * dpr);
     if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext('2d')!;
