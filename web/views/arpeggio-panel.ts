@@ -165,7 +165,6 @@ export class ArpeggioPanel {
     else panel.querySelectorAll('.rc-arp-vu').forEach((v) => v.remove());
     // lazy: polled and drawn only while on screen
     this.stops.forEach((stop) => stop());
-    void this.refresh();
     this.stops = [
       shownEvery(panel, 1000, () => void this.refresh()),
       shownFrames(panel, () => {
